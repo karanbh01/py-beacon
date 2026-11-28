@@ -416,7 +416,9 @@ def _cross_sections(returns: np.ndarray,
     """Each day's factor returns over one stretch: the cap-weighted
     least-squares fit of the names' returns (days by names) on a market
     intercept and their exposures, by day; a day with fewer names than
-    unknowns is left out. Days with the same names priced share one fit."""
+    unknowns is left out; a factor none of them is exposed to is no unknown,
+    and earns 0, as least squares gives it. Days with the same names priced
+    share one fit."""
     known = ~np.isnan(returns) & (caps > 0.0)[None, :]
     patterns, groups = np.unique(known, axis=0, return_inverse=True)
     design = np.column_stack([np.ones(len(caps)), exposures])
@@ -424,15 +426,19 @@ def _cross_sections(returns: np.ndarray,
 
     for group, pattern in enumerate(patterns):
         days = np.flatnonzero(groups.ravel() == group)
+        # BN-488: so a factor the data has no values for, all 0, does not
+        # cost a small universe its factor returns.
+        active = np.flatnonzero((design[pattern] != 0.0).any(axis=0))
 
-        if pattern.sum() <= exposures.shape[1] + 1:
+        if pattern.sum() <= len(active):
             continue
 
         weights = caps[pattern]
         root = np.sqrt(weights / weights.sum())
-        solved, *_ = np.linalg.lstsq(design[pattern] * root[:, None],
-                                     returns[np.ix_(days, np.flatnonzero(pattern))].T
-                                     * root[:, None], rcond=None)
+        solved = np.zeros((design.shape[1], len(days)))
+        solved[active], *_ = np.linalg.lstsq(design[np.ix_(pattern, active)] * root[:, None],
+                                             returns[np.ix_(days, np.flatnonzero(pattern))].T
+                                             * root[:, None], rcond=None)
         fitted.update({int(day): [float(value) for value in solved[:, column]]
                        for column, day in enumerate(days)})
 

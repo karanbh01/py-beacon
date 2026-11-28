@@ -81,11 +81,6 @@ name missing one part is scored on the other. The sample dataset has none of
 these fundamentals and no price-to-book ratios, so its `value`, `growth` and
 `quality` exposures are all 0.
 
-Each day's factor returns are fitted across the names priced that day, which
-must outnumber the market and the factors: with the five defaults, at least
-seven names. A day with fewer has no factor returns, and a run with no such
-day has no factor betas.
-
 **Standardising.** At each rebalance, each factor's values are centred on the
 universe's mean weighted by market cap, then divided by the standard
 deviation of the centred values across the universe and capped at 3 either
@@ -128,7 +123,9 @@ intercept, each name weighted by its market cap:
 
 So a factor's return is what one unit of exposure earned that day with the
 other factors held fixed. A day with no more names priced than there are
-unknowns is left out. A factor naming its own series (`returns=` on
+unknowns (the market and each factor) is left out; a factor none of them is
+exposed to, such as one the data has no values for, is not counted, and
+earns 0. A factor naming its own series (`returns=` on
 `Factor`, a vendor's factor index, say) takes that series' daily change
 instead.
 

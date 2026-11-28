@@ -6,6 +6,7 @@ box measures it; quality is return on equity (the ``roe`` fundamental, else
 P/B over P/E) and debt to equity, lower better. Five names on one day, their
 fundamentals published at set dates so each value can be worked out by hand.
 """
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -130,3 +131,32 @@ class TestTheDefaults:
             payload = typed_payload(catalogue.SIGNAL, factor)
 
             assert typed_payload(catalogue.SIGNAL, _built(catalogue.SIGNAL, payload)) == payload
+
+
+class TestAFactorNoNameIsExposedTo:
+
+    def test_is_no_unknown_and_earns_0(self):
+        from beacon.analysis.risk.factors import _cross_sections
+
+        rng = np.random.default_rng(3)
+        exposures = rng.normal(size=(5, 2))
+        caps = rng.uniform(1.0, 5.0, size=5)
+        returns = rng.normal(0.0, 0.01, size=(3, 5))
+        blank = np.column_stack([exposures, np.zeros((5, 3))])
+
+        found = _cross_sections(returns, blank, caps)
+        alone = _cross_sections(returns, exposures, caps)
+
+        # Five names and six unknowns, three of them no name is exposed to.
+        assert sorted(found) == [0, 1, 2]
+        for day in found:
+            assert found[day][:3] == pytest.approx(alone[day], rel=1e-10)
+            assert found[day][3:] == [0.0, 0.0, 0.0]
+
+    def test_too_few_names_for_the_rest_still_have_none(self):
+        from beacon.analysis.risk.factors import _cross_sections
+
+        rng = np.random.default_rng(4)
+
+        assert _cross_sections(rng.normal(size=(2, 3)), rng.normal(size=(3, 2)),
+                               np.ones(3)) == {}
