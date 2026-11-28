@@ -270,8 +270,9 @@ class TestAName_sProfile:
         daily = found["parts"]["daily_weights"]
         fund = [row[0] for row in daily["data"]]
 
-        # The run is too short for its risk model (BN-470, BN-471).
-        short = {"risk", "factor_exposures"}
+        # The run is too short for its risk model (BN-470, BN-471), and its
+        # six names too few for the five default factors' returns (BN-488).
+        short = {"risk", "factor_exposures", "factor_betas"}
         assert set(found["parts"]) == set(kept.parts) - short
         assert set(found["unavailable"]) == short
         assert [column["name"] for column in daily["columns"]] == list(kept.daily_weights.columns)

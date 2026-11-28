@@ -32,7 +32,7 @@ from .constraints import (
 from .constructions import Construction, FactorTilts, MaxAlpha, MeanVariance, TopN
 from .factors import Factor, default_factors
 from .futures import FuturesReplication, IndexFutures
-from .signals import FieldSignal, FunctionSignal, Momentum, Signal
+from .signals import FieldSignal, FunctionSignal, Growth, Momentum, ReturnOnEquity, Signal
 from .synthetic import UCITS_EXPOSURE_LIMIT, SwapTerms, SyntheticReplication
 from .tracking import (
     FullReplication,
@@ -58,6 +58,7 @@ __all__ = [
     "FullReplication",
     "FunctionSignal",
     "FuturesReplication",
+    "Growth",
     "HoldingsLimit",
     "IndexFutures",
     "IndexTracking",
@@ -72,6 +73,7 @@ __all__ = [
     "RelativeSectorBounds",
     "Replication",
     "ReplicationStep",
+    "ReturnOnEquity",
     "RiskParity",
     "SampledReplication",
     "Signal",

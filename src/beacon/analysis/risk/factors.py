@@ -351,6 +351,9 @@ class FactorAnalytics:
 
         found = pd.DataFrame.from_dict(dict(sorted(rows.items())), orient="index",
                                        columns=[MARKET_FACTOR, *self.names])
+        # BN-488: dated even when no day had more names than unknowns, so
+        # what reads it finds no days rather than failing.
+        found.index = pd.DatetimeIndex(found.index)
 
         return found
 

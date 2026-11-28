@@ -4,6 +4,8 @@ Signals: what an active strategy believes about each name, as a score.
 
     FieldSignal(data.features.fundamentals.earnings_yield)
     Momentum(lookback_days=252, skip_days=21)
+    Growth(data.features.fundamentals.revenue)
+    ReturnOnEquity()
     FunctionSignal(my_function, higher_is_better=False)
 
 A signal gives each candidate a value at a rebalance. The values are turned
@@ -24,6 +26,7 @@ import pandas as pd
 from ..catalogue import SIGNAL, register
 from ..data.fetcher import DataFetcher
 from ..expressions.core import Field
+from ..expressions.namespaces import data
 from ..expressions.resolve import numbers_of
 from .base import StrategyContext, trailing_returns
 
@@ -164,6 +167,79 @@ class Momentum(Signal):
                 and counted[name] >= needed else None for name in names}
 
 
+@register(SIGNAL, "Growth")
+class Growth(Signal):
+    """A field's growth: its value on the date over its value a year before,
+    less 1, or over *years* years the yearly rate. Each is the value
+    knowable on its own day. A name whose earlier value was zero or
+    negative has none, as has one whose rate over several years would end
+    below zero.
+
+    Args:
+        field: The field, such as ``data.features.fundamentals.eps``.
+        years: The years the growth is measured over.
+        higher_is_better: Whether faster growth is better.
+
+    Raises:
+        ValueError: If *years* is under 1.
+    """
+
+    PARAM_SCHEMAS: ClassVar[dict[str, str]] = {"field": "FieldNode"}
+
+    def __init__(self,
+                 field: Field,
+                 years: int = 1,
+                 higher_is_better: bool = True):
+        if years < 1:
+            raise ValueError(f"Growth is over a year or more, got {years}.")
+
+        super().__init__(higher_is_better)
+        self.field = field
+        self.years = years
+
+    def values(self,
+               names: list[str],
+               date: pd.Timestamp,
+               context: StrategyContext) -> dict[str, float | None]:
+        # BN-488: as the style box measures growth (`beacon.analysis.snapshots`).
+        now = numbers_of(self.field, list(names), date, context.fetcher,
+                         currency=context.currency)
+        before = numbers_of(self.field, list(names), date - pd.DateOffset(years=self.years),
+                            context.fetcher, currency=context.currency)
+
+        return {name: _grown(now[name], before[name], self.years) for name in names}
+
+    @property
+    def name(self) -> str:
+        return f"Growth({self.field.namespace}.{self.field.name}, {self.years})"
+
+
+@register(SIGNAL, "ReturnOnEquity")
+class ReturnOnEquity(Signal):
+    """Return on equity: the ``roe`` fundamental where a name has one, else
+    its earnings over its book value, which is its P/B over its P/E.
+
+    Args:
+        higher_is_better: Whether a higher return on equity is better.
+    """
+
+    # BN-488: the data need carry no return on equity of its own.
+    ROE = data.features.fundamentals.roe
+    PB_RATIO = data.features.fundamentals.pb_ratio
+    PE_RATIO = data.features.fundamentals.pe_ratio
+
+    def values(self,
+               names: list[str],
+               date: pd.Timestamp,
+               context: StrategyContext) -> dict[str, float | None]:
+        given, pb, pe = (numbers_of(field, list(names), date, context.fetcher,
+                                    currency=context.currency)
+                         for field in (self.ROE, self.PB_RATIO, self.PE_RATIO))
+
+        return {name: given[name] if given[name] is not None else _over(pb[name], pe[name])
+                for name in names}
+
+
 def standardised(values: dict[str, float | None]) -> dict[str, float]:
     """Values as scores: standardised across the names that have one, capped
     at three standard deviations, and 0 for a name with none."""
@@ -178,6 +254,30 @@ def standardised(values: dict[str, float | None]) -> dict[str, float]:
     return {name: (float(np.clip((known[name] - mean) / spread, -SCORE_LIMIT, SCORE_LIMIT))
                    if name in known else 0.0)
             for name in values}
+
+
+def _grown(now: float | None,
+           before: float | None,
+           years: int) -> float | None:
+    """The growth from *before* to *now*, a yearly rate over *years*."""
+    if now is None or before is None or before <= 0.0:
+        return None
+
+    ratio = now / before
+
+    if years == 1:
+        return ratio - 1.0
+
+    return ratio ** (1.0 / years) - 1.0 if ratio > 0.0 else None
+
+
+def _over(numerator: float | None,
+          denominator: float | None) -> float | None:
+    """*numerator* over *denominator*, or None."""
+    if numerator is None or denominator is None or denominator == 0.0:
+        return None
+
+    return numerator / denominator
 
 
 def _number(value: object) -> float | None:

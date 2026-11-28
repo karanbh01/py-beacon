@@ -55,7 +55,7 @@ from ..catalogue import SIGNAL, Display, register
 from ..expressions.namespaces import data
 from ..expressions.resolve import value_of
 from .base import StrategyContext
-from .signals import SCORE_LIMIT, FieldSignal, Momentum, Signal
+from .signals import SCORE_LIMIT, FieldSignal, Growth, Momentum, ReturnOnEquity, Signal
 
 CAP_WEIGHTED = "cap_weighted"
 EQUAL = "equal"
@@ -402,12 +402,21 @@ class Factor(Signal):
 
 
 def default_factors() -> list[Factor]:
-    """Size (minus log market cap), value (book to price, one over P/B) and
-    momentum (the twelve-month return leaving out the last month)."""
+    """Size (minus log market cap), value (book to price, one over P/B),
+    momentum (the twelve-month return leaving out the last month), growth
+    (a year's growth in earnings per share and in revenue) and quality
+    (return on equity, and debt to equity, lower better)."""
+    fundamentals = data.features.fundamentals
+
+    # BN-488 (Karan, 2026-11-28): growth and quality, for Drilldown's
+    # exposures; growth as the style box measures it.
     return [Factor("size", FieldSignal(MARKET_CAP), transform=LOG, higher_is_better=False),
-            Factor("value", FieldSignal(data.features.fundamentals.pb_ratio),
-                   transform=INVERSE),
-            Factor("momentum", Momentum(lookback_days=252, skip_days=21))]
+            Factor("value", FieldSignal(fundamentals.pb_ratio), transform=INVERSE),
+            Factor("momentum", Momentum(lookback_days=252, skip_days=21)),
+            Factor("growth", [Growth(fundamentals.eps), Growth(fundamentals.revenue)]),
+            Factor("quality", [ReturnOnEquity(),
+                               FieldSignal(fundamentals.debt_to_equity,
+                                           higher_is_better=False)])]
 
 
 def _reads_market_cap(part: Signal) -> bool:

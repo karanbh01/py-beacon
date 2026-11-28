@@ -22,7 +22,7 @@ from typing import Any
 import pandas as pd
 
 from ...strategy.factors import Factor
-from ...strategy.signals import FieldSignal, Momentum, Signal
+from ...strategy.signals import FieldSignal, Growth, Momentum, ReturnOnEquity, Signal
 from ..panels import read_manifest, read_panels, write_panels
 from .factors import FactorAnalytics
 
@@ -155,5 +155,16 @@ def _signal(signal: Signal) -> dict[str, Any] | None:
     if isinstance(signal, Momentum):
         return {"type": "momentum", "lookback_days": signal.lookback_days,
                 "skip_days": signal.skip_days, "higher_is_better": signal.higher_is_better}
+
+    # BN-488.
+    if isinstance(signal, Growth):
+        field = signal.field
+
+        return {"type": "growth", "namespace": field.namespace, "name": field.name,
+                "dataset": field.dataset, "years": signal.years,
+                "higher_is_better": signal.higher_is_better}
+
+    if isinstance(signal, ReturnOnEquity):
+        return {"type": "return_on_equity", "higher_is_better": signal.higher_is_better}
 
     return None

@@ -67,10 +67,24 @@ passed as `analysis=` to `Backtest.run`), the factors are
 | `size` | The log of the market cap, negated | A smaller company |
 | `value` | Book to price: one over the price-to-book ratio | A cheaper company |
 | `momentum` | The return over the last 252 trading days, leaving out the last 21 | A stronger trend |
+| `growth` | The growth over a year of earnings per share and of revenue, averaged | Faster growth |
+| `quality` | Return on equity, and debt to equity, negated, averaged | A more profitable, less indebted company |
 
 Momentum needs at least 115 days of returns in its window, or the name has no
-score. The sample dataset has no price-to-book ratios, so its `value`
-exposures and factor returns are all 0.
+score. Growth reads the `eps` and `revenue` fundamentals: each is the value
+known on the day over the value known a year before, less 1, as the style box
+measures growth (`Growth`), and none when the earlier value was zero or
+negative. Quality's return on equity is the `roe` fundamental where a name
+has one, else its P/B over its P/E, which is its earnings over its book value
+(`ReturnOnEquity`); its debt to equity is the `debt_to_equity` fundamental. A
+name missing one part is scored on the other. The sample dataset has none of
+these fundamentals and no price-to-book ratios, so its `value`, `growth` and
+`quality` exposures are all 0.
+
+Each day's factor returns are fitted across the names priced that day, which
+must outnumber the market and the factors: with the five defaults, at least
+seven names. A day with fewer has no factor returns, and a run with no such
+day has no factor betas.
 
 **Standardising.** At each rebalance, each factor's values are centred on the
 universe's mean weighted by market cap, then divided by the standard

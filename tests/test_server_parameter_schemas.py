@@ -29,6 +29,8 @@ REFS = {
     ("replications", "OptimisedReplication", "constraints"): "ConstraintRows",
     ("replications", "SyntheticReplication", "basket"): "IdentifierValues",
     ("signals", "FieldSignal", "field"): "FieldNode",
+    # BN-488.
+    ("signals", "Growth", "field"): "FieldNode",
     ("signals", "Factor", "signals"): "TypedSpecs",
     ("signals", "Factor", "weights"): "SignalWeights",
     ("signals", "Factor", "centre_by"): "GroupingFields",

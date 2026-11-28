@@ -214,8 +214,10 @@ class TestWhereFactorsServe:
 
         assert inputs["value"] == pytest.approx(factor.exposures(NAMES, DAY, CONTEXT))
 
-    def test_the_defaults_are_size_value_and_momentum(self):
-        assert [factor.name for factor in default_factors()] == ["size", "value", "momentum"]
+    def test_the_defaults(self):
+        # BN-488 added growth and quality.
+        assert [factor.name for factor in default_factors()] == ["size", "value", "momentum",
+                                                                 "growth", "quality"]
 
     def test_the_server_builds_one_from_json(self):
         from beacon import catalogue
