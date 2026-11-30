@@ -11,6 +11,8 @@ One name over a run: `result.analytics.instrument.profile(name)`.
     profile.liquidity                  # a row a rebalance
     profile.factor_exposures           # a row a rebalance
     profile.factor_betas               # a row a rebalance
+    profile.theme_exposures            # a row a rebalance
+    profile.theme_betas                # a row a rebalance
     profile.style                      # a row a rebalance
     profile.key_data                   # a row a rebalance
     profile.corporate_actions          # a row an action
@@ -115,6 +117,15 @@ window, each factor's beta and t-statistic (``beta/market``,
 A single name's betas are much noisier than a portfolio's; the t-statistics
 say how much. Its ``attrs`` say the window.
 
+``theme_exposures`` has a row for each rebalance: the name's score on each
+theme that day, by the theme's code (``exposure/ai``, ...), 0 where it had
+none. ``theme_betas`` has a row for each rebalance with that window before
+it: its daily returns over the risk-free rate regressed on the market's and
+each theme's return together, with no style factors (``beta/market``,
+``beta/ai``, ..., their t-statistics, the R-squared and the days fitted on;
+see `beacon.analysis.risk.theme_returns`); its ``attrs`` say the window.
+Each part's ``attrs["labels"]`` gives each theme's label by its code.
+
 ``style`` has a row for each rebalance the run kept the names'
 characteristics on: where the name sat in the style box
 (`beacon.analysis.performance.style`), by position from 0 to 3 on each axis
@@ -182,6 +193,7 @@ import pandas as pd
 
 from ....exceptions import CalculationError
 from ...panels import NAME_RETURNS, REFERENCE
+from ...reports.catalogue.themes import kept_themes
 from ...reports.statistics import TOO_SHORT, Unavailable
 from ...risk.liquidity import PORTFOLIOS
 from ..groupings import FREQUENCIES
@@ -192,6 +204,7 @@ from . import (
     period_statistics,
     risk,
     selection,
+    themes,
     trading,
     weights,
 )
@@ -207,8 +220,8 @@ class Profile:
     asked for."""
 
     parts = ("rebalance_weights", "daily_weights", "attribution", "period_statistics", "risk",
-             "liquidity", "factor_exposures", "factor_betas", "style", "key_data",
-             "corporate_actions", "trades", "events", "selection")
+             "liquidity", "factor_exposures", "factor_betas", "theme_exposures", "theme_betas",
+             "style", "key_data", "corporate_actions", "trades", "events", "selection")
 
     def __init__(self,
                  name: str,
@@ -331,20 +344,52 @@ class Profile:
                 window's days before it.
         """
         context = self._whole
-        days = self.days()
-        returns = context.run.tables[NAME_RETURNS]
-        returns = returns.set_axis(returns.columns.astype(str), axis=1)
-        mine = returns[self.name] if self.name in returns.columns else pd.Series(dtype=float)
-        within = [day for day in self.rebalances() if days[0] <= day <= days[-1]]
 
         try:
             factor_returns = context.factor_analytics.factor_returns()
         except CalculationError as error:
             raise Unavailable(TOO_SHORT, str(error)) from error
 
-        return factors.factor_betas(self.name, mine, factor_returns, within,
+        return factors.factor_betas(self.name, self._returns(), factor_returns, self._within(),
                                     context.options.rolling.window, context.run.risk_free_rate,
                                     context.run.periods_per_year)
+
+    @cached_property
+    def theme_exposures(self) -> pd.DataFrame:
+        """At each rebalance: the name's score on each theme, 0 where it had
+        none.
+
+        Raises:
+            Unavailable: If the run was kept before its themes were, or its
+                data had no scores for the themes asked for.
+        """
+        settings = self._context.options.theme
+        kept = kept_themes(self._context.run.tables, settings)
+
+        return themes.theme_exposures(self.name, kept, settings, self._within())
+
+    @cached_property
+    def theme_betas(self) -> pd.DataFrame:
+        """At each rebalance: the name's returns' beta to the market and to
+        each theme over the rolling window before it, with its t-statistic,
+        and the regression's R-squared.
+
+        Raises:
+            Unavailable: As `theme_exposures` is, without the data store, or
+                when no rebalance has the window's days before it.
+        """
+        context = self._whole
+        settings = context.options.theme
+        kept_themes(context.run.tables, settings)
+
+        try:
+            theme_returns = context.theme_returns.theme_returns()
+        except CalculationError as error:
+            raise Unavailable(TOO_SHORT, str(error)) from error
+
+        return themes.theme_betas(self.name, self._returns(), theme_returns, settings,
+                                  self._within(), context.options.rolling.window,
+                                  context.run.risk_free_rate, context.run.periods_per_year)
 
     @cached_property
     def style(self) -> pd.DataFrame:
@@ -424,6 +469,19 @@ class Profile:
             return []
 
         return sorted(pd.Timestamp(day) for day in reference.index.get_level_values(0).unique())
+
+    def _within(self) -> list[pd.Timestamp]:
+        """The run's rebalances in the analysis window."""
+        days = self.days()
+
+        return [day for day in self.rebalances() if days[0] <= day <= days[-1]]
+
+    def _returns(self) -> pd.Series:
+        """The name's daily returns the run kept; none when it kept none."""
+        returns = self._whole.run.tables[NAME_RETURNS]
+        returns = returns.set_axis(returns.columns.astype(str), axis=1)
+
+        return returns[self.name] if self.name in returns.columns else pd.Series(dtype=float)
 
     def days(self) -> pd.DatetimeIndex:
         """The analysis window's days, or `Unavailable` when it has none."""

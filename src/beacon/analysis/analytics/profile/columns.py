@@ -1,6 +1,8 @@
 # src/beacon/analysis/analytics/profile/columns.py
 """The names, labels and units of the columns of a name's profile."""
 # BN-468..BN-474; BN-477 the return and risk's.
+from dataclasses import replace
+
 import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
@@ -53,6 +55,10 @@ CODES = {"event": EVENT_LABELS,
                         "between": "Between"},
          "period": PERIODS}
 
+# The attributes a part gives its columns' own units in, by column, and the
+# labels of the codes its factor columns are named by.
+UNITS_ATTR, LABELS_ATTR = "units", "labels"
+
 # A factor's columns, named by the factor after the prefix.
 FACTOR_COLUMNS = {"exposure/": "{}", "beta/": "{} beta", "t_stat/": "{} t-statistic"}
 # A figure of the name against a portfolio, named ``<figure>/<portfolio>``.
@@ -67,14 +73,24 @@ PORTFOLIO_NAMES = {"fund": "fund", "index": "index", "optimised": "optimised ind
 
 def columns_of(table: pd.DataFrame) -> list[Column]:
     """The label and unit of each of a part's columns, in its order: a
-    text or yes-or-no column has none, and a reference field the run kept
-    is labelled from its name."""
-    return [_column(str(name), is_numeric_dtype(dtype) and not is_bool_dtype(dtype))
-            for name, dtype in table.dtypes.items()]
+    text or yes-or-no column has none, a reference field the run kept is
+    labelled from its name. A part's ``attrs["units"]`` gives the unit of
+    any column it names, and its ``attrs["labels"]`` the label of each code
+    a factor's columns are named by (``exposure/<code>``, ...)."""
+    # BN-490: a theme's exposure is a fraction, though a factor's is a ratio,
+    # and a theme's code is not its label.
+    units = table.attrs.get(UNITS_ATTR) or {}
+    labels = table.attrs.get(LABELS_ATTR) or {}
+    found = [_column(str(name), is_numeric_dtype(dtype) and not is_bool_dtype(dtype), labels)
+             for name, dtype in table.dtypes.items()]
+
+    return [replace(column, unit=units[column.name]) if column.name in units else column
+            for column in found]
 
 
 def _column(name: str,
-            numeric: bool) -> Column:
+            numeric: bool,
+            labels: dict[str, str]) -> Column:
     figure, _, portfolio = name.partition("/")
 
     if figure in PORTFOLIO_COLUMNS and portfolio in PORTFOLIO_NAMES:
@@ -84,7 +100,9 @@ def _column(name: str,
 
     for prefix, label in FACTOR_COLUMNS.items():
         if name.startswith(prefix):
-            return Column(name, label.format(_titled(name[len(prefix):])), RATIO)
+            code = name[len(prefix):]
+
+            return Column(name, label.format(labels.get(code) or _titled(code)), RATIO)
 
     label = LABELS.get(name) or _titled(name)
 
@@ -99,4 +117,4 @@ def _titled(name: str) -> str:
     return words[:1].upper() + words[1:]
 
 
-__all__ = ["ACTIVE", "LABELS", "columns_of"]
+__all__ = ["ACTIVE", "LABELS", "LABELS_ATTR", "UNITS_ATTR", "columns_of"]

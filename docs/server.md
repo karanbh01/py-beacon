@@ -280,7 +280,15 @@ model, the country, sector and currency it put it in. `factor_betas` has a row
 a rebalance, how the name has behaved: its returns regressed on the factor
 returns over the rolling window before it, each beta with its t-statistic,
 and the regression's R-squared. A name's betas are much noisier than a
-portfolio's, which the t-statistics show. `style` has a row a rebalance: the
+portfolio's, which the t-statistics show. `theme_exposures` has a row a
+rebalance: the name's score on each of the analysis options' themes, from 0
+to 1, in a column `exposure/<theme>` named by the theme's code and labelled
+with its label, 0 where it had none. `theme_betas` has a row a rebalance
+with the rolling window's days
+before it: its returns regressed on the market's return and each theme's
+return less the market's, with no style factors, each beta with its
+t-statistic, and the regression's R-squared. A run whose data had no scores
+for the themes gives both as unavailable. `style` has a row a rebalance: the
 name's place in the style box, by position and by cell, and whether it moved
 cell; a stored run's are read from what its analysis kept. `key_data` has a row a rebalance: the reference fields the run kept
 for it, its market cap and its average daily traded value, and with the data

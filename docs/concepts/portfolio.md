@@ -295,11 +295,18 @@ portfolio's centres and the cell they fall in (for example large mixed).
 
 The `theme` options section holds the themes, each a code (its field in the
 dataset) and a label, by default `ai` (AI), `clean_energy` (Clean energy),
-`space` (Space) and `biotechnology` (Biotechnology), and the cuts
-(`mixed_from`, 0.15, and `thematic_from`, 0.5). A theme can be given as its
+`space` (Space) and `biotechnology` (Biotechnology), the cuts
+(`mixed_from`, 0.15, and `thematic_from`, 0.5) and the names each theme's
+daily return is measured on (`basket`: the index's names, `index`, by
+default, or every name with a score, `scored`). A theme can be given as its
 code alone, a `[code, label]` pair or `{"code": ..., "label": ...}`. The
 theme box reads the style section's size bands, and the style and theme box
 its growth measure too.
+
+Each portfolio's weighted average score on each theme at each rebalance is
+the `theme_exposures` statistic, and each theme's daily return and a name's
+betas to the themes are in [risk analysis](risk-analysis.md), beside the
+factors.
 
 ## Income, AUM and flows
 

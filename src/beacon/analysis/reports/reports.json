@@ -310,6 +310,7 @@
     "volatility",
     "max_drawdown",
     "factor_exposures",
+    "theme_exposures",
     "factor_returns",
     "factor_betas",
     "value_at_risk",
@@ -368,6 +369,7 @@
     "crisis_summary",
     "regimes",
     "factor_exposures",
+    "theme_exposures",
     "factor_returns",
     "factor_betas",
     "value_at_risk",
@@ -429,6 +431,7 @@
     "cash_band_events",
     "futures_basis_risk",
     "factor_exposures",
+    "theme_exposures",
     "days_to_sell",
     "brinson",
     "factor_attribution"
@@ -464,6 +467,7 @@
     "cash_band_events",
     "futures_basis_risk",
     "factor_exposures",
+    "theme_exposures",
     "expected_risk",
     "risk_contributions",
     "days_to_sell",
@@ -486,6 +490,7 @@
   "core": {
    "included": [
     "factor_exposures",
+    "theme_exposures",
     "factor_returns",
     "factor_betas",
     "expected_risk",
@@ -500,6 +505,7 @@
   "extended": {
    "included": [
     "factor_exposures",
+    "theme_exposures",
     "factor_returns",
     "factor_betas",
     "expected_risk",
@@ -524,6 +530,7 @@
     "costs",
     "income_yields",
     "factor_exposures",
+    "theme_exposures",
     "herfindahl",
     "top_weights",
     "days_to_sell"
@@ -561,6 +568,7 @@
     "income_yields",
     "dividend_growth",
     "factor_exposures",
+    "theme_exposures",
     "factor_returns",
     "factor_betas",
     "herfindahl",
@@ -591,6 +599,7 @@
    "optional": [
     "costs",
     "factor_exposures",
+    "theme_exposures",
     "currency_attribution",
     "factor_attribution"
    ],
@@ -600,6 +609,7 @@
    "included": [
     "costs",
     "factor_exposures",
+    "theme_exposures",
     "contribution",
     "active_attribution",
     "brinson",

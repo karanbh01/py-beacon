@@ -3,15 +3,19 @@
 The theme box statistics: where each name the run holds sits by size and
 theme, and by style and theme, each portfolio's weight in the nine cells of
 each box, and each portfolio's centre (`beacon.analysis.performance.themes`),
-on the fund's last day.
+on the fund's last day; and each portfolio's exposure to the themes at each
+rebalance, which the risk statistics give beside its factor exposures.
 """
-# BN-489.
+# BN-489; BN-490 the exposures.
+from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from ....data.base import as_of_position
-from ...panels import THEMES
+from ...data import BENCHMARK, INDEX
+from ...panels import REFERENCE, THEMES
 from ...performance import themes
 from ...performance.portfolio import FUND, PORTFOLIOS
 from ...snapshots import IDENTIFIER
@@ -26,7 +30,7 @@ from ..statistics import (
     Summarised,
     Unavailable,
 )
-from .build import memo
+from .build import ACTIVE, frame, memo
 from .style import (
     BOOK_COLUMNS,
     HOLDINGS,
@@ -71,18 +75,25 @@ def _placed(context: Context) -> tuple[pd.DataFrame, dict[str, float], dict[str,
     return found
 
 
-def _work_out(context: Context) -> tuple[pd.DataFrame, dict[str, float],
-                                         dict[str, float | None]]:
-    kept = context.run.tables.get(THEMES)
+def kept_themes(tables: Mapping[str, pd.DataFrame],
+                settings: themes.ThemeSettings) -> pd.DataFrame:
+    """The run's ``themes`` table, or `Unavailable` when it was kept before
+    themes were, or its data had no scores for the themes asked for."""
+    kept = tables.get(THEMES)
 
     if kept is None:
         raise Unavailable(RUN_PREDATES)
 
-    settings = context.options.theme
-
     if not set(settings.codes) & {str(column) for column in kept.columns}:
         raise Unavailable(NO_THEMES)
 
+    return kept
+
+
+def _work_out(context: Context) -> tuple[pd.DataFrame, dict[str, float],
+                                         dict[str, float | None]]:
+    settings = context.options.theme
+    kept = kept_themes(context.run.tables, settings)
     positions, covered = placed(context)
     fund = context.portfolio.weights(FUND)
 
@@ -109,6 +120,47 @@ def _snapshot(kept: pd.DataFrame,
     snapshot.index = snapshot.index.astype(str)
 
     return snapshot
+
+
+def exposures(context: Context) -> Summarised:
+    """Each portfolio's weighted average score on each theme at each
+    rebalance, ``<portfolio>/<theme>`` by the theme's code: the fund's, the
+    index's and the benchmark's, blank for one the run kept no weights for,
+    and the fund's less the index's (``active``); its summary gives each
+    theme's label by its code (``labels``)."""
+    settings = context.options.theme
+    kept = kept_themes(context.run.tables, settings)
+    dates = rebalances(context.run.tables, kept)
+    parts = {}
+
+    for portfolio in (FUND, INDEX, BENCHMARK):
+        weights = context.portfolio.weights(portfolio)
+        held = weights is not None and not weights.empty
+        parts[portfolio] = (themes.portfolio_scores(kept, weights, dates, settings.codes)
+                            if held else None)
+
+    fund = parts[FUND]
+
+    if fund is None or fund.empty:
+        raise Unavailable(RUN_PREDATES)
+
+    blank = pd.DataFrame(np.nan, index=fund.index, columns=fund.columns)
+    found = {portfolio: blank if table is None else table for portfolio, table in parts.items()}
+    found[ACTIVE] = found[FUND] - found[INDEX]
+    # BN-490: named by code, as a factor's columns are by its name, with the
+    # labels beside them, since the themes are a setting.
+    return Summarised(frame(pd.concat(found, axis=1)), {"labels": settings.labels})
+
+
+def rebalances(tables: Mapping[str, pd.DataFrame],
+               kept: pd.DataFrame) -> list[pd.Timestamp]:
+    """The run's rebalances: the days it kept its names' reference on, or
+    when it kept none, the days it kept scores on."""
+    reference = tables.get(REFERENCE)
+    days = kept.index if reference is None or reference.empty else (
+        reference.index.get_level_values(0))
+
+    return sorted(pd.Timestamp(day) for day in pd.DatetimeIndex(days).unique())
 
 
 def _positions(down: str) -> Any:

@@ -22,6 +22,7 @@ import pandas as pd
 
 from ...data.base import as_of_position
 from ...data.fetcher import DataFetcher
+from ...exceptions import CalculationError, DataNotFoundError
 from ...strategy.factors import Factor, default_factors
 from ..attribution.analytics import Attribution
 from ..class_panels import CLASS_DAYS
@@ -34,11 +35,12 @@ from ..performance.crises import NAMED_CRISES, CrisisAnalytics
 from ..performance.portfolio import PORTFOLIOS, PortfolioAnalytics
 from ..performance.regimes import RegimeAnalytics
 from ..performance.relative_analytics import RelativeAnalytics
-from ..risk import factor_store, risk_store
+from ..risk import factor_store, risk_store, theme_store
 from ..risk.concentration import ConcentrationAnalytics
 from ..risk.contributions import RiskOverTime
 from ..risk.factors import FactorAnalytics
 from ..risk.liquidity import LiquidityAnalytics
+from ..risk.theme_returns import ThemeReturns
 from ..risk.var import RiskOfLoss
 from .options import BENCHMARK, INDEX, NAMED, OPTIMISED, AnalysisOptions
 from .statistics import (
@@ -268,6 +270,7 @@ class Context:
             return kept
 
         kept = factor_store.keep(self.factor_analytics, folder) or kept
+        kept = self._keep_themes(folder) or kept
 
         # BN-470: when the analysis fitted the risk model, the rebalances it
         # did not fit are fitted here, so a name's profile never waits.
@@ -276,6 +279,34 @@ class Context:
                                    self.options.risk_model.settings(), folder) or kept
 
         return kept
+
+    @cached_property
+    def theme_returns(self) -> ThemeReturns:
+        """The run's theme returns, beside its factor returns: as kept with a
+        stored run for these themes, else worked out when first read."""
+        found = ThemeReturns(self.factor_analytics, self.options.theme)
+
+        if self.folder is not None:
+            theme_store.restore(found, self.folder)
+
+        return found
+
+    def _keep_themes(self,
+                     folder: Path) -> bool:
+        """Keep the theme returns with the run in *folder*, worked out here
+        when the data scores names on the themes; False when it does not, or
+        they cannot be measured."""
+        # BN-490: as the risk model's rebalances are (BN-470), so a name's
+        # profile never waits for them.
+        themes = self.theme_returns
+
+        try:
+            if themes._returns is None and themes.has_scores():
+                themes.theme_returns()
+        except (CalculationError, DataNotFoundError):
+            return False
+
+        return theme_store.keep(themes, folder)
 
     @cached_property
     def loss(self) -> RiskOfLoss:

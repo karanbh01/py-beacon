@@ -11,9 +11,11 @@ from collections.abc import Callable
 from functools import partial
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from ....exceptions import CalculationError
+from ...data import BENCHMARK, INDEX
 from ...performance.crises import NAMED_CRISES
 from ...risk.var import ACTIVE
 from ..context import FUND, Context
@@ -29,6 +31,7 @@ from ..statistics import (
     Summarised,
     Unavailable,
 )
+from . import themes
 from .build import frame
 
 FACTORS, LOSS, CONTRIBUTIONS = "factors", "value_at_risk", "risk_contributions"
@@ -55,7 +58,16 @@ def long_enough(read: Callable[[Context], Any]) -> Callable[[Context], Any]:
 
 def _exposures(context: Context) -> pd.DataFrame:
     found = context.factor_analytics
-    parts = {FUND: found.holdings_exposures()}
+    fund = found.holdings_exposures()
+    parts = {FUND: fund}
+
+    # BN-490: the index's and the benchmark's beside the fund's, blank for
+    # one the run kept no weights for, as the theme exposures are.
+    for comparator in (INDEX, BENCHMARK):
+        try:
+            parts[comparator] = found.holdings_exposures(comparator)
+        except KeyError:
+            parts[comparator] = pd.DataFrame(np.nan, index=fund.index, columns=fund.columns)
 
     if context.tracked is not None:
         parts[ACTIVE] = found.active_exposures(context.tracked)
@@ -194,8 +206,14 @@ def statistics() -> list[StatisticSpec]:
 
     return [
         stat("factor_exposures", "Factor exposures", FACTORS, TABLE, "Each portfolio's "
-             "standardised exposure to the factors at each rebalance, and the active "
-             "exposures.", _exposures, unit="ratio", settings=("window.tracked",)),
+             "standardised exposure to the factors at each rebalance, the fund's, the "
+             "index's and the benchmark's, and the active exposures.", _exposures,
+             unit="ratio", settings=("window.tracked",)),
+        # BN-490: beside the factors, never among them.
+        stat("theme_exposures", "Theme exposures", FACTORS, TABLE, "Each portfolio's "
+             "weighted average score on each theme at each rebalance, the fund's, the "
+             "index's and the benchmark's, and the fund's less the index's.",
+             themes.exposures, unit="fraction", settings=("theme.themes",)),
         stat("factor_returns", "Factor returns", FACTORS, TABLE, "Each day's return to each "
              "factor from a cap-weighted cross-sectional regression.",
              lambda context: context.factor_analytics.factor_returns(), unit="fraction"),

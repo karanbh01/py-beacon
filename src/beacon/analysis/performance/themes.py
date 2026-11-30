@@ -37,6 +37,13 @@ portfolio of four pure plays, one on each of four themes, scores a quarter on
 each, a length of 0.5 and a place of 2, though each name is at 3. Its size
 and style centres are the weighted means of its names' places, as in the
 style box, and its weights are rescaled over the names placed.
+
+## Exposures
+
+A portfolio's exposure to a theme at a rebalance is its weighted average
+score on it, its weights at the close that day times its names' scores, cash
+adding nothing (`portfolio_scores`). Each theme's daily return, and so a
+name's beta to it, is in `beacon.analysis.risk.theme_returns`.
 """
 # BN-489, agreed with Karan on 2026-11-29/30 for beacon-ui's theme box
 # (Drilldown and Summary). Theme returns, betas and a name's profile parts
@@ -48,6 +55,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from ...data.base import as_of_position
 from .style import SIZES, STYLES, cells, placed_shares
 
 THEMES = ("core", "mixed", "thematic")
@@ -59,6 +67,13 @@ DEFAULT_THEMES = (("ai", "AI"), ("clean_energy", "Clean energy"), ("space", "Spa
 
 # The lengths mixed and thematic start at.
 MIXED_FROM, THEMATIC_FROM = 0.15, 0.5
+
+# The names a theme's daily return is measured on (BN-490): the index's, the
+# factor model's universe, or every name the data scores on a theme.
+INDEX_BASKET, SCORED_BASKET = "index", "scored"
+BASKETS = (INDEX_BASKET, SCORED_BASKET)
+
+IDENTIFIER = "IDENTIFIER"
 
 # The places a box can run down: size or style.
 SIZE, STYLE, THEME = "size", "style", "theme"
@@ -75,14 +90,19 @@ class ThemeSettings:
             its code alone, or as a mapping with ``code`` and ``label``.
         mixed_from: The length of a name's scores mixed starts at.
         thematic_from: The length thematic starts at.
+        basket: The names each theme's daily return is measured on:
+            ``index``, the index's names, or ``scored``, every name the data
+            scores on one of the themes.
 
     Raises:
         ValueError: If there are no themes, a theme has no code, two share
-            one, or the cuts are not 0 < *mixed_from* < *thematic_from* < 1.
+            one, the cuts are not 0 < *mixed_from* < *thematic_from* < 1, or
+            the basket is neither.
     """
     themes: tuple[tuple[str, str], ...] = DEFAULT_THEMES
     mixed_from: float = MIXED_FROM
     thematic_from: float = THEMATIC_FROM
+    basket: str = INDEX_BASKET
 
     def __post_init__(self) -> None:
         listed = (self.themes,) if isinstance(self.themes, str) else self.themes
@@ -99,12 +119,20 @@ class ThemeSettings:
             raise ValueError("The cuts must rise between 0 and 1: mixed from "
                              f"{self.mixed_from}, thematic from {self.thematic_from}.")
 
+        if self.basket not in BASKETS:
+            raise ValueError(f"The basket is {' or '.join(BASKETS)}, not {self.basket!r}.")
+
         object.__setattr__(self, "themes", themes)
 
     @property
     def codes(self) -> tuple[str, ...]:
         """Each theme's code, in order."""
         return tuple(code for code, _ in self.themes)
+
+    @property
+    def labels(self) -> dict[str, str]:
+        """Each theme's label, by its code."""
+        return dict(self.themes)
 
 
 def theme_places(lengths: pd.Series,
@@ -133,6 +161,49 @@ def theme_scores(snapshot: pd.DataFrame,
     found = snapshot.reindex(index=list(names), columns=list(codes)).astype(float)
 
     return found.fillna(0.0).clip(0.0, 1.0)
+
+
+def scores_on(kept: pd.DataFrame,
+              day: pd.Timestamp) -> pd.DataFrame:
+    """The scores a run kept (its ``themes`` table) for *day*, a row a name
+    by identifier; none for a day it kept no name's."""
+    rows = kept.loc[kept.index == day]
+    snapshot = rows.set_index(IDENTIFIER)
+    snapshot.index = snapshot.index.astype(str)
+
+    return snapshot
+
+
+def portfolio_scores(kept: pd.DataFrame,
+                     weights: pd.DataFrame,
+                     dates: Sequence[pd.Timestamp],
+                     codes: Sequence[str]) -> pd.DataFrame:
+    """A portfolio's weighted average score on each theme at each of
+    *dates*: its weights at the close that day (*weights*, a row a day and a
+    column a name) times its names' scores that day (*kept*, a run's
+    ``themes`` table). A name with no row scores 0 and cash adds nothing.
+
+    Returns:
+        pd.DataFrame: A row a date the portfolio has weights on, a column a
+        theme, by code.
+    """
+    # BN-490: as a portfolio's factor exposures are its weights times its
+    # names' exposures.
+    weights = weights.sort_index().fillna(0.0)
+    rows = {}
+
+    for day in dates:
+        on = as_of_position(weights.index, day)
+
+        if on is None:
+            continue
+
+        held = weights.iloc[on]
+        held.index = held.index.astype(str)
+        scores = theme_scores(scores_on(kept, day), held.index.tolist(), codes)
+        rows[pd.Timestamp(day)] = scores.T @ held
+
+    return pd.DataFrame.from_dict(rows, orient="index", columns=list(codes), dtype=float)
 
 
 def place_themes(positions: pd.DataFrame,
@@ -290,6 +361,7 @@ def _theme(given: Any) -> tuple[str, str]:
     return code, label
 
 
-__all__ = ["DEFAULT_THEMES", "THEMES", "ThemeSettings", "place_themes", "portfolio_places",
-           "style_theme_box", "style_theme_classification", "theme_box",
-           "theme_classification", "theme_lengths", "theme_places", "theme_scores"]
+__all__ = ["BASKETS", "DEFAULT_THEMES", "THEMES", "ThemeSettings", "place_themes",
+           "portfolio_places", "portfolio_scores", "scores_on", "style_theme_box",
+           "style_theme_classification", "theme_box", "theme_classification", "theme_lengths",
+           "theme_places", "theme_scores"]

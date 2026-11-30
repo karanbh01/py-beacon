@@ -30,7 +30,7 @@ class RiskCategory(Category):
                   "return_histogram", "return_distribution", "bootstrap_ranges",
                   "value_at_risk", "expected_shortfall", "stress_windows",
                   "portfolio_risk_return", "efficient_frontier",
-                  "factor_exposures", "factor_returns", "factor_betas",
+                  "factor_exposures", "theme_exposures", "factor_returns", "factor_betas",
                   "expected_risk", "forecast_check", "bias_test", "risk_contributions",
                   "measured_contributions",
                   "diversification_ratio", "average_correlation",
@@ -251,8 +251,18 @@ class RiskCategory(Category):
                          of: str = FUND,
                          as_of: Day = None) -> Any:
         """Each portfolio's standardised exposure to the factors at each
-        rebalance, and the active exposures."""
+        rebalance, the fund's, the index's and the benchmark's, and the
+        active exposures."""
         return self._get("factor_exposures", of=of, as_of=as_of)
+
+    def theme_exposures(self,
+                        *,
+                        of: str = FUND,
+                        as_of: Day = None) -> Any:
+        """Each portfolio's weighted average score on each theme at each
+        rebalance, the fund's, the index's and the benchmark's, and the
+        fund's less the index's."""
+        return self._get("theme_exposures", of=of, as_of=as_of)
 
     def factor_returns(self,
                        *,

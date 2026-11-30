@@ -148,6 +148,71 @@ t-statistic; `alpha_a_year` is the daily intercept times the days in a year.
 `rolling_betas` defaults to a 252-day window, a row for each window's last
 day.
 
+## Themes beside the model
+
+Themes such as AI or clean energy sit beside the risk model, never inside
+it: they are not in the factor returns' cross-section, the covariance, the
+factor list or what the factor work is kept under. Each name's score on a
+theme, the share of its business in it from 0 to 1, comes from the `themes`
+features dataset (see the theme box in [portfolio](portfolio.md)).
+
+**Theme returns** (`beacon.analysis.risk.theme_returns.ThemeReturns`) are
+measured each day as a basket's return less the market's:
+
+- The basket holds the index's names by default, the universe the factor
+  returns are estimated over. Each is weighted by its market cap at the close
+  before times its score on the theme in force, so a name with no score
+  weighs nothing. The `theme` options' `basket` setting widens it to every
+  name the data scores on one of the themes (`scored`), whose returns are
+  measured from the data as the run's are.
+- The market's return is the cap-weighted return of the factor model's
+  universe, on the same caps.
+
+Every name is in its theme's basket, including one whose beta is being
+fitted, so every name's beta is to the same theme return. A theme whose
+basket has no weight on a day earns 0 that day. A day after a rebalance
+takes the universe and the scores at the last rebalance before it, as the
+factor returns take their exposures. A day before the run's first rebalance
+takes the universe at the first rebalance and the scores in force the day
+before, read point in time from the data, so a window of betas can reach
+back before the run. Theme returns need the data store, and a stored run
+keeps them beside its factor work, keyed by the themes, the basket and the
+universe.
+
+```python
+from beacon.analysis.performance.themes import ThemeSettings
+from beacon.analysis.risk.theme_returns import ThemeReturns
+
+themes = ThemeReturns(risk.factors, ThemeSettings())
+themes.theme_returns()   # a row a day: the market, then each theme by code
+```
+
+The sample dataset scores no name on a theme, so its themes earn 0 each day.
+
+**Theme exposures.** The `theme_exposures` statistic gives each portfolio's
+weighted average score on each theme at each rebalance: its weights at the
+close that day times its names' scores, a name with no score counting 0 and
+cash adding nothing. It has a column for the fund, the index, the benchmark
+and the active exposure (the fund's less the index's) of each theme,
+`fund/ai`, `index/ai`, `benchmark/ai`, `active/ai` and so on, named by the
+theme's code as a factor's columns are by its name, as fractions; its summary
+gives each theme's label by its code (`labels`). The benchmark's are blank
+for a run without one.
+`factor_exposures` likewise gives the index's and the benchmark's exposures
+beside the fund's and the active ones.
+
+**A name's theme betas.** A name's profile gives its scores at each
+rebalance (`theme_exposures`) and its betas to the themes
+(`theme_betas`): its daily returns over the risk-free rate regressed on the
+market's return and every theme's return together, with no style factors,
+over the same rolling window as its `factor_betas`, each beta with its
+t-statistic, the R-squared and the days fitted on. Their columns are named by
+the theme's code (`exposure/ai`, `beta/ai`, `t_stat/ai`) and labelled with
+its label ("AI", "AI beta", "AI t-statistic"). A pure play's beta to its
+theme is near 1. An unthemed name's is near 0, a little below it when the
+theme's names are a large share of the market's cap, since the market's
+return holds some of the theme's.
+
 ## Value at risk and expected shortfall
 
 Both are losses, reported as positive numbers: a one-day 99% value at risk of

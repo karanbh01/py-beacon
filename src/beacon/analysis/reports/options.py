@@ -18,7 +18,7 @@ from ..performance.members import FREQUENCIES, MONTHLY, WEEKLY, RiskReturnSettin
 from ..performance.risk_rating import RiskRatingSettings
 from ..performance.settings import AnalysisSettings
 from ..performance.style import THREE_YEARS, YEAR, StyleSettings
-from ..performance.themes import ThemeSettings
+from ..performance.themes import BASKETS, INDEX_BASKET, SCORED_BASKET, ThemeSettings
 
 DAILY, MONTH_END = "daily", "month_end"
 STEPS = (DAILY, MONTH_END)
@@ -426,7 +426,7 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
                             "measured on.", choices=(YEAR, THREE_YEARS),
                             choice_labels={YEAR: "A year", THREE_YEARS: "Three years, a year"}),
     }),
-    "theme": ("Theme box", {
+    "theme": ("Themes", {
         "themes": Described("Themes", "The themes names are placed by, each a code, its field "
                             "in the themes features dataset, and a label.", items="theme"),
         "mixed_from": Described("Mixed from", "The length of a name's theme scores mixed "
@@ -435,6 +435,11 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
         "thematic_from": Described("Thematic from", "The length of a name's theme scores "
                                    "thematic starts at.", unit="fraction", minimum=0.0,
                                    maximum=1.0),
+        "basket": Described("Theme returns over", "The names each theme's daily return is "
+                            "measured on, each weighted by its market cap times its score.",
+                            choices=BASKETS,
+                            choice_labels={INDEX_BASKET: "The index's names",
+                                           SCORED_BASKET: "Every name with a score"}),
     }),
     "risk_rating": ("Risk rating", {
         "volatility_bounds": Described("Volatility bounds", "The annualised volatility each "

@@ -32,8 +32,8 @@ PLACED = {
         volatility max_drawdown drawdown drawdown_episodes risk_rating risk_distribution
         downside_deviation semi_variance skew excess_kurtosis tail_ratio serial_correlation
         return_histogram return_distribution bootstrap_ranges value_at_risk expected_shortfall
-        stress_windows portfolio_risk_return efficient_frontier factor_exposures factor_returns
-        factor_betas expected_risk forecast_check bias_test risk_contributions
+        stress_windows portfolio_risk_return efficient_frontier factor_exposures theme_exposures
+        factor_returns factor_betas expected_risk forecast_check bias_test risk_contributions
         measured_contributions
         diversification_ratio average_correlation concentration_by_risk absorption_ratio
         herfindahl top_weights concentration_curve crisis_concentration gini_and_entropy
