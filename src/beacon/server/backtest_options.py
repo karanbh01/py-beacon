@@ -157,6 +157,10 @@ ASSUMPTION_DISPLAYS = {
         "Fewest days for a period's risk", unit=DAYS, minimum=2,
         help="A name's volatility, beta, correlation and share of volatility over a period "
              "of fewer daily returns are left blank in its profile."),
+    "max_theme_score_age_days": Display(
+        "Days a theme score counts for", unit=DAYS, minimum=0,
+        help="A theme score counts for this many calendar days after its date. Past that, "
+             "with no newer score, the name scores 0 on the theme."),
 }
 
 FAMILIES = {

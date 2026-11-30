@@ -235,7 +235,8 @@ def run_panels(result: BacktestResult) -> dict[str, pd.DataFrame]:
     except (CalculationError, DataNotFoundError) as error:
         logger.warning("The run's characteristics were not kept: %s", error)
 
-    panels[THEMES] = theme_snapshots(source, names, dates)
+    panels[THEMES] = theme_snapshots(source, names, dates,
+                                     result._max_theme_score_age_days())
 
     try:
         panels[TRADED_VALUES] = traded_value_snapshots(source, names, liquidity_dates(result),

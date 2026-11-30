@@ -26,7 +26,9 @@ out.
 scores at the last rebalance before it, as the factor returns take their
 exposures. A day before the run's first rebalance, which a name's betas
 reach back to, takes the universe at the first rebalance and the scores in
-force on the day before, read point in time from the data. A name's cap is
+force on the day before, read point in time from the data. A score counts
+for the run's ``max_theme_score_age_days`` after its date, 730 unless set,
+and a name with none newer scores 0 after that. A name's cap is
 its close in the portfolio's currency times its shares outstanding, as the
 factor model's; its returns are the run's, or for a name the run did not
 hold, measured the same way from the data.
@@ -194,10 +196,13 @@ class ThemeReturns:
                 dates: list[pd.Timestamp]) -> dict[str, pd.DataFrame]:
         """Each theme's scores of *names* in force on each of *dates*, held
         between 0 and 1 and 0 where a name has none: a table a theme, dates
-        by name."""
+        by name. A score older than the run's limit is not in force."""
         features = self.factors.source.features
+        # BN-492: the run's recorded limit, as its kept theme scores read.
+        oldest = self.factors.run.max_theme_score_age_days
 
-        return {code: features.table_as_of(names, code, dates, THEMES_TYPE).clip(0.0, 1.0)
+        return {code: features.table_as_of(names, code, dates, THEMES_TYPE,
+                                           oldest).clip(0.0, 1.0)
                 for code in self.codes}
 
 

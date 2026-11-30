@@ -22,9 +22,10 @@ cash earns, the risk-free rate the Sharpe ratio is measured against, how many
 periods make a year when returns are annualised, the share of each
 dividend withheld, and how far a day's traded volume carries over blank
 cells when an execution limit needs it, how short a window an
-annualised figure is left blank over (`beacon.analysis.annualising`), and the
+annualised figure is left blank over (`beacon.analysis.annualising`), the
 fewest daily returns a name's risk over a period is given over in its
-profile. They do not affect an index.
+profile, and how long a theme score counts after its date when a run's
+themes are measured. They do not affect an index.
 
 ## Unset fields, and where their values come from
 
@@ -59,6 +60,11 @@ DEFAULT_MIN_ANNUALISED_RATIO_WINDOW = "6M"
 # BN-477 (Karan, 2026-11-27): a name's risk over a period of fewer daily
 # returns than this is left blank in its profile's period_statistics.
 DEFAULT_MIN_RISK_DAYS = 5
+# BN-492 (Karan, 2026-11-30): a theme score with no newer one stops counting
+# two years after its date, the features' own limit. A simulation convention
+# rather than data treatment: it changes how the run's themes are read, but
+# the index never reads them, and the data source has no setting for it.
+DEFAULT_MAX_THEME_SCORE_AGE_DAYS = 730
 
 # The windows the two thresholds take: a number of months or years.
 WINDOW_UNITS = ("M", "Y")
@@ -105,6 +111,10 @@ class ModellingAssumptions:
             such as a name's volatility, beta, correlation and share of
             volatility in its profile, are given over, a whole number of
             days, 2 or more (a standard deviation needs two). Unset is 5.
+        max_theme_score_age_days: The most calendar days a theme score is
+            read for after its date. Past that, with no newer score, the
+            name scores 0 on the theme, in the theme scores a run keeps and
+            the theme returns it measures. Unset is 730.
 
     Raises:
         ValueError: If a field is set to a value it cannot take.
@@ -120,6 +130,7 @@ class ModellingAssumptions:
     min_annualised_rate_window: str | None = None
     min_annualised_ratio_window: str | None = None
     min_risk_days: int | None = None
+    max_theme_score_age_days: int | None = None
 
     def __post_init__(self) -> None:
         if self.fx_policy is not None and self.fx_policy not in FX_POLICIES:
@@ -127,7 +138,7 @@ class ModellingAssumptions:
                              f"values: {list(FX_POLICIES)}.")
 
         for name in ("max_price_staleness_days", "free_float_backfill_days",
-                     "volume_backfill_days"):
+                     "volume_backfill_days", "max_theme_score_age_days"):
             value = getattr(self, name)
 
             if value is not None and (isinstance(value, bool)
@@ -196,7 +207,9 @@ class ModellingAssumptions:
                                            DEFAULT_MIN_ANNUALISED_RATE_WINDOW),
             min_annualised_ratio_window=_or(self.min_annualised_ratio_window,
                                             DEFAULT_MIN_ANNUALISED_RATIO_WINDOW),
-            min_risk_days=_or(self.min_risk_days, DEFAULT_MIN_RISK_DAYS))
+            min_risk_days=_or(self.min_risk_days, DEFAULT_MIN_RISK_DAYS),
+            max_theme_score_age_days=_or(self.max_theme_score_age_days,
+                                         DEFAULT_MAX_THEME_SCORE_AGE_DAYS))
 
     def with_defaults(self) -> "ModellingAssumptions":
         """The simulation conventions filled from the library defaults where
@@ -216,7 +229,9 @@ class ModellingAssumptions:
                        min_annualised_ratio_window=_or(
                            self.min_annualised_ratio_window,
                            DEFAULT_MIN_ANNUALISED_RATIO_WINDOW),
-                       min_risk_days=_or(self.min_risk_days, DEFAULT_MIN_RISK_DAYS))
+                       min_risk_days=_or(self.min_risk_days, DEFAULT_MIN_RISK_DAYS),
+                       max_theme_score_age_days=_or(self.max_theme_score_age_days,
+                                                    DEFAULT_MAX_THEME_SCORE_AGE_DAYS))
 
     def effective(self) -> "ModellingAssumptions":
         """These assumptions laid over the process-wide default."""

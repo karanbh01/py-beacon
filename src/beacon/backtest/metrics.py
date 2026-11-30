@@ -14,7 +14,12 @@ import pandas as pd
 
 from ..analysis.attribution import AttributionResult, attribute
 from ..analysis.performance import formulas
-from ..assumptions import DEFAULT_MIN_RISK_DAYS, DEFAULT_PERIODS_PER_YEAR, ModellingAssumptions
+from ..assumptions import (
+    DEFAULT_MAX_THEME_SCORE_AGE_DAYS,
+    DEFAULT_MIN_RISK_DAYS,
+    DEFAULT_PERIODS_PER_YEAR,
+    ModellingAssumptions,
+)
 from ..exceptions import CalculationError
 from ..portfolio.base import Portfolio
 from ..portfolio.cash_flows import DISTRIBUTION, REDEMPTION, SUBSCRIPTION
@@ -211,6 +216,14 @@ class MetricsMixin:
         assumptions = self.assumptions or ModellingAssumptions()
 
         return int(assumptions.with_defaults().min_risk_days or DEFAULT_MIN_RISK_DAYS)
+
+    def _max_theme_score_age_days(self) -> int:
+        """The most calendar days the run reads a theme score for after its
+        date."""
+        assumptions = self.assumptions or ModellingAssumptions()
+        found = assumptions.with_defaults().max_theme_score_age_days
+
+        return int(DEFAULT_MAX_THEME_SCORE_AGE_DAYS if found is None else found)
 
     def _analytics(self) -> Any:
         """The run's performance analytics, which its figures are."""

@@ -9,6 +9,8 @@ whichever was in force the day before; A's falls to 0.2 after the
 rebalance, which the days after it do not see until the next one. Every
 return and cap is worked out by hand below.
 """
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -166,6 +168,47 @@ class TestTheBasketSetting:
         returns.theme_returns()
 
         assert returns.factors._returns is None and not returns.factors._exposures
+
+
+class TestHowLongAScoreCounts:
+    """BN-492: a score counts for the run's ``max_theme_score_age_days``
+    after its date. Every score but B's and A's later AI ones is dated
+    2023-12-01, a month before the first session."""
+
+    @staticmethod
+    def within(days: int) -> pd.DataFrame:
+        held = replace(run(), max_theme_score_age_days=days)
+
+        return ThemeReturns(FactorAnalytics(held, SOURCE, factors=[]), SETTINGS).theme_returns()
+
+    def test_two_years_unless_set(self,
+                                  found):
+        assert run().max_theme_score_age_days == 730
+        pd.testing.assert_frame_equal(self.within(730), found)
+
+    def test_an_older_score_scores_0(self,
+                                     found):
+        """The second day stands on the first, when every score in force is
+        a month old; the third on the second, when only B's new AI score
+        is, so the AI basket is B alone, up 10%."""
+        shorter = self.within(10)
+        market = (cap("A", 1) * (12 / 11 - 1) + cap("B", 1) * 0.1) / 4100
+
+        assert shorter.loc[DAYS[1], "ai"] == 0.0
+        assert (shorter["space"] == 0.0).all()
+        assert shorter.loc[DAYS[2], "ai"] == pytest.approx(0.1 - market)
+        assert shorter.loc[DAYS[2], "ai"] != pytest.approx(found.loc[DAYS[2], "ai"])
+        pd.testing.assert_series_equal(shorter["market"], found["market"])
+
+    def test_the_kept_scores_too(self):
+        """At the rebalance only B's AI score is a day old; the rest are a
+        month old, so with a ten-day limit only B is kept."""
+        kept = theme_snapshots(SOURCE, NAMES, [REBALANCE])
+        within = theme_snapshots(SOURCE, NAMES, [REBALANCE], max_age_days=10)
+
+        assert set(kept["IDENTIFIER"]) == {"A", "B", "C", "D"}
+        assert within["IDENTIFIER"].tolist() == ["B"]
+        assert within["ai"].tolist() == [1.0]
 
 
 class TestKeptWithTheRun:

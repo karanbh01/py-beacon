@@ -30,6 +30,7 @@ from typing import Any
 import pandas as pd
 
 from ..assumptions import (
+    DEFAULT_MAX_THEME_SCORE_AGE_DAYS,
     DEFAULT_MIN_ANNUALISED_RATE_WINDOW,
     DEFAULT_MIN_ANNUALISED_RATIO_WINDOW,
     DEFAULT_MIN_RISK_DAYS,
@@ -140,6 +141,8 @@ class RunData:
         min_annualised_ratio_window: The same for a ratio annualised.
         min_risk_days: The fewest daily returns a period's risk figures,
             such as a name's volatility in its profile, are given over.
+        max_theme_score_age_days: The most calendar days a theme score is
+            read for after its date.
     """
     currency: str
     returns: pd.Series
@@ -158,6 +161,7 @@ class RunData:
     min_annualised_rate_window: str = DEFAULT_MIN_ANNUALISED_RATE_WINDOW
     min_annualised_ratio_window: str = DEFAULT_MIN_ANNUALISED_RATIO_WINDOW
     min_risk_days: int = DEFAULT_MIN_RISK_DAYS
+    max_theme_score_age_days: int = DEFAULT_MAX_THEME_SCORE_AGE_DAYS
 
     @classmethod
     def from_result(cls,
@@ -189,7 +193,8 @@ class RunData:
                    investor_flows=result._investor_flows() if result.fund.flows else None,
                    min_annualised_rate_window=rate_window,
                    min_annualised_ratio_window=ratio_window,
-                   min_risk_days=result._min_risk_days())
+                   min_risk_days=result._min_risk_days(),
+                   max_theme_score_age_days=result._max_theme_score_age_days())
 
     @classmethod
     def of_returns(cls,
@@ -302,6 +307,7 @@ class RunData:
                "min_annualised_rate_window": self.min_annualised_rate_window,
                "min_annualised_ratio_window": self.min_annualised_ratio_window,
                "min_risk_days": self.min_risk_days,
+               "max_theme_score_age_days": self.max_theme_score_age_days,
                "performance_start": self.performance_start,
                "missing": dict(self.missing),
                "derived": derived,
@@ -398,7 +404,10 @@ class RunData:
                    min_annualised_ratio_window=run.get("min_annualised_ratio_window",
                                                        DEFAULT_MIN_ANNUALISED_RATIO_WINDOW),
                    # And one kept before BN-477 the library's fewest risk days.
-                   min_risk_days=int(run.get("min_risk_days", DEFAULT_MIN_RISK_DAYS)))
+                   min_risk_days=int(run.get("min_risk_days", DEFAULT_MIN_RISK_DAYS)),
+                   # And one kept before BN-492 the library's theme score age.
+                   max_theme_score_age_days=int(run.get("max_theme_score_age_days",
+                                                        DEFAULT_MAX_THEME_SCORE_AGE_DAYS)))
 
 
 class _Built(Mapping[str, pd.DataFrame]):

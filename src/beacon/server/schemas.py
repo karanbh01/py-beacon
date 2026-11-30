@@ -3610,6 +3610,11 @@ class ModellingAssumptionsSpec(BaseModel):
         description="The fewest daily returns a period's risk figures, such as a "
                     "name's volatility, beta, correlation and share of volatility "
                     "in its profile, are given over.")
+    max_theme_score_age_days: int | None = Field(
+        default=None, ge=0,
+        description="The most calendar days a theme score is read for after its "
+                    "date; past that, with no newer score, the name scores 0 on "
+                    "the theme.")
 
 
 class ShareClassSpec(BaseModel):

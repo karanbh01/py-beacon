@@ -3,8 +3,8 @@
 
 The object itself, the process-wide default and how the two combine, the
 data treatment reaching both the index calculation and the simulation, the
-simulation conventions (cash rate, risk-free rate, periods per year), and the
-index cache keying on the data treatment.
+simulation conventions (cash rate, risk-free rate, periods per year), the
+index cache keying on the data treatment, and how long a theme score counts.
 """
 import logging
 
@@ -21,6 +21,7 @@ from beacon.backtest.engine import BacktestEngine
 from beacon.backtest.main import Backtest
 from beacon.data import store
 from beacon.data.base import MarketData, ReferenceData
+from beacon.data.features import FeatureData
 from beacon.data.fetcher import DataFetcher
 from beacon.index import cache as index_cache
 from beacon.index.calculation import IndexCalculator
@@ -91,6 +92,9 @@ class TestTheObject:
         {"min_risk_days": 1},
         {"min_risk_days": 2.5},
         {"min_risk_days": True},
+        {"max_theme_score_age_days": -1},
+        {"max_theme_score_age_days": 30.5},
+        {"max_theme_score_age_days": True},
     ])
     def test_an_impossible_value_is_refused(self,
                                             settings):
@@ -116,6 +120,11 @@ class TestTheObject:
                 resolved.periods_per_year) == (0.0, 0.0, 252)
         # BN-477.
         assert resolved.min_risk_days == ModellingAssumptions().with_defaults().min_risk_days == 5
+        # BN-492.
+        assert resolved.max_theme_score_age_days == 730
+        assert ModellingAssumptions().with_defaults().max_theme_score_age_days == 730
+        assert ModellingAssumptions(max_theme_score_age_days=0).resolved(
+            fetcher()).max_theme_score_age_days == 0
 
     def test_nothing_set_leaves_the_data_source_itself(self):
         """So a run with no assumptions shares the source's caches."""
@@ -305,3 +314,57 @@ class TestTheCacheKeysOnTheDataTreatment:
 
         assert cache.get("c" * 64).modelling_assumptions == (
             result.modelling_assumptions)
+
+
+class TestHowLongAThemeScoreCounts:
+    """BN-492: a run records the limit and keeps its theme scores under it.
+    AAA's one score is dated 32 days before the first rebalance and 62
+    before the second."""
+
+    @staticmethod
+    def run(assumptions: ModellingAssumptions | None = None):
+        scores = pd.DataFrame([{"IDENTIFIER": "AAA", "DATE": "2023-12-01",
+                                "TYPE": "themes", "FIELD": "ai", "VALUE": 0.6}])
+        data = fetcher(features=FeatureData.from_dataframe(scores))
+
+        return Backtest(initial_capital=CAPITAL,
+                        data_provider=data,
+                        cache=False,
+                        modelling_assumptions=assumptions).run(definition(),
+                                                               end=str(DAYS[-1].date()))
+
+    def test_two_years_unless_set(self):
+        result = self.run()
+        kept = result.analytics.run_data.tables["themes"]
+
+        assert result.assumptions.max_theme_score_age_days == 730
+        assert result.analytics.run_data.max_theme_score_age_days == 730
+        assert list(kept.index) == [pd.Timestamp("2024-01-02"), pd.Timestamp("2024-02-01")]
+
+    def test_an_older_score_is_not_kept(self,
+                                        tmp_path):
+        from beacon.analysis.data import RunData
+
+        result = self.run(ModellingAssumptions(max_theme_score_age_days=40))
+        kept = result.analytics.run_data.tables["themes"]
+        result.analytics.run_data.write(tmp_path / "run")
+
+        assert result.assumptions.max_theme_score_age_days == 40
+        assert list(kept.index) == [pd.Timestamp("2024-01-02")]
+        assert kept["ai"].tolist() == [0.6]
+        assert RunData.from_record(tmp_path / "run").max_theme_score_age_days == 40
+
+    def test_a_run_kept_before_it_was_recorded_takes_two_years(self,
+                                                               tmp_path):
+        import json
+
+        from beacon.analysis.data import RUN_FILE, RunData
+
+        self.run(ModellingAssumptions(max_theme_score_age_days=40)
+                 ).analytics.run_data.write(tmp_path / "run")
+        path = tmp_path / "run" / RUN_FILE
+        kept = json.loads(path.read_text(encoding="utf-8"))
+        del kept["max_theme_score_age_days"]
+        path.write_text(json.dumps(kept), encoding="utf-8")
+
+        assert RunData.from_record(tmp_path / "run").max_theme_score_age_days == 730

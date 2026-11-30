@@ -175,7 +175,9 @@ takes the universe and the scores at the last rebalance before it, as the
 factor returns take their exposures. A day before the run's first rebalance
 takes the universe at the first rebalance and the scores in force the day
 before, read point in time from the data, so a window of betas can reach
-back before the run. Theme returns need the data store, and a stored run
+back before the run. A score counts for the run's `max_theme_score_age_days`
+after its date (730 unless set), as in the theme box, and a name scores 0 on
+the theme after that until a newer score. Theme returns need the data store, and a stored run
 keeps them beside its factor work, keyed by the themes, the basket and the
 universe.
 

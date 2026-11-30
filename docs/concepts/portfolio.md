@@ -268,12 +268,15 @@ the risk model, never inside it.
 
 **Theme scores are a features dataset of type `themes`**: a field a theme,
 the value the share of the business in it, from 0 to 1, in force from its
-date to the next and read point in time as the fundamentals are. A run keeps
-every name's scores on every theme the data has at each rebalance, and a
-name with no score on a theme scores 0 on it, so a name with none is core.
-A run whose data had no scores for the themes asked for has no theme figures
-(`no_themes`), and one stored before themes were kept has none either
-(`run_predates`).
+date to the next and read point in time as the fundamentals are. A score
+counts for at most the run's `max_theme_score_age_days` after its date, a
+[modelling assumption](backtest.md#modelling-assumptions) of 730 days unless
+set, so one with no newer score stops counting after two years by default. A
+run keeps every name's scores on every theme the data has at each rebalance,
+and a name with no score on a theme in force scores 0 on it, so a name with
+none is core. A run whose data had no scores for the themes asked for has no
+theme figures (`no_themes`), and one stored before themes were kept has none
+either (`run_predates`).
 
 **A name's theme place comes from the length of its scores**: the square
 root of the sum of their squares, capped at 1. It runs from 0 to 3, linear

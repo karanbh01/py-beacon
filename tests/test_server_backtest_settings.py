@@ -99,6 +99,8 @@ class TestTheOptions:
         assert defaults["periods_per_year"] == 252
         assert defaults["volume_backfill_days"] == 5
         assert defaults["fx_policy"] == "CARRY_FORWARD"
+        # BN-492.
+        assert defaults["max_theme_score_age_days"] == 730
 
     def test_the_run_s_own_settings_are_described(self,
                                                   options):
@@ -209,6 +211,18 @@ class TestValidation:
 
         assert settings["modelling_assumptions"]["cash_rate"] == 0.02
         assert settings["modelling_assumptions"]["periods_per_year"] == 252
+
+    def test_how_long_a_theme_score_counts(self,
+                                           client):
+        """BN-492: taken as sent, and a negative number of days refused."""
+        settings = validate(client, modelling_assumptions={"max_theme_score_age_days": 365})
+
+        assert settings["settings"]["modelling_assumptions"]["max_theme_score_age_days"] == 365
+
+        response = client.post("/strategies/BT/backtest/validate", headers=auth(),
+                               json={"modelling_assumptions": {"max_theme_score_age_days": -1}})
+
+        assert response.status_code == 422
 
     def test_a_bad_request_is_refused_before_it_runs(self,
                                                      client):

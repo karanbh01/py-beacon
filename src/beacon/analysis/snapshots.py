@@ -15,6 +15,7 @@ or before a day is the one in force.
 import numpy as np
 import pandas as pd
 
+from ..assumptions import DEFAULT_MAX_THEME_SCORE_AGE_DAYS
 from ..backtest.result import BacktestResult
 from ..backtest.screens import DEFAULT_LIQUIDITY_DAYS
 from ..data.base import count_through
@@ -285,18 +286,22 @@ THEMES_TYPE = "themes"
 
 def theme_snapshots(source: DataFetcher,
                     names: list[str],
-                    dates: list[pd.Timestamp]) -> pd.DataFrame:
+                    dates: list[pd.Timestamp],
+                    max_age_days: int = DEFAULT_MAX_THEME_SCORE_AGE_DAYS) -> pd.DataFrame:
     """Each name's theme scores as they stood on each of *dates*.
 
     Every field of the ``themes`` features dataset is a theme, and its value
-    the share of the name's business in it, from 0 to 1. A score is the one
-    in force on the date, by `DataFetcher.fetch_feature`'s rules, as the
-    ratios of `characteristics_snapshots` are.
+    the share of the name's business in it, from 0 to 1. A score is the
+    latest on or before the date, by `DataFetcher.fetch_feature`'s rules, as
+    the ratios of `characteristics_snapshots` are, and is not in force once
+    it is more than *max_age_days* old.
 
     Args:
         source: The data the run used.
         names: The names to describe.
         dates: The days to describe them on.
+        max_age_days: The most calendar days a score is read for after its
+            date, the run's ``max_theme_score_age_days``.
 
     Returns:
         pd.DataFrame: Indexed by date, with ``IDENTIFIER`` and a column for
@@ -314,7 +319,8 @@ def theme_snapshots(source: DataFetcher,
     if not codes or not dates or not names:
         return empty
 
-    scores = {code: source.features.table_as_of(names, code, dates, THEMES_TYPE)
+    scores = {code: source.features.table_as_of(names, code, dates, THEMES_TYPE,
+                                                max_age_days)
               for code in codes}
     frames = []
 
