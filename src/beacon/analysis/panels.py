@@ -57,6 +57,7 @@ from .snapshots import (
     market_history,
     rebalance_dates,
     reference_snapshots,
+    theme_snapshots,
     traded_value_snapshots,
 )
 
@@ -84,6 +85,8 @@ OPTIMISED_WEIGHTS = "optimised_weights"
 BENCHMARK_WEIGHTS = "benchmark_weights"
 REFERENCE = "reference"
 CHARACTERISTICS = "characteristics"
+# Each name's theme scores at each rebalance (BN-489).
+THEMES = "themes"
 TRADED_VALUES = "traded_values"
 # The days the analysis's liquidity averages a name's traded value over by
 # default; the run keeps them measured so (BN-481), as `traded_values_over`.
@@ -163,6 +166,8 @@ def run_panels(result: BacktestResult) -> dict[str, pd.DataFrame]:
       momentum at each rebalance, as
       `beacon.analysis.snapshots.characteristics_snapshots` gives them;
       left out, with a warning, when they cannot be measured.
+    - ``themes``: their theme scores at each rebalance, as
+      `beacon.analysis.snapshots.theme_snapshots` gives them.
     - ``closes``, ``currencies``, ``rates`` and ``actions``: the closes
       the name returns are worked out from, in each name's own currency,
       and what converts them and accounts for splits and cash; see
@@ -229,6 +234,8 @@ def run_panels(result: BacktestResult) -> dict[str, pd.DataFrame]:
                                                             result.fund.currency, market)
     except (CalculationError, DataNotFoundError) as error:
         logger.warning("The run's characteristics were not kept: %s", error)
+
+    panels[THEMES] = theme_snapshots(source, names, dates)
 
     try:
         panels[TRADED_VALUES] = traded_value_snapshots(source, names, liquidity_dates(result),

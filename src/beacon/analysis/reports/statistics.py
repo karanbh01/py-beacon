@@ -49,6 +49,7 @@ NO_CASH_BAND = "no_cash_band"
 NO_FLOWS = "no_flows"
 NO_GROUPING = "no_grouping"
 NO_DOLLAR_RATE = "no_dollar_rate"
+NO_THEMES = "no_themes"
 
 REASONS = {
     NO_INDEX: ("No index", "Relative figures need the index the run traded toward."),
@@ -66,6 +67,7 @@ REASONS = {
     NO_GROUPING: ("No grouping", "The run kept no reference field to group its names by."),
     NO_DOLLAR_RATE: ("No dollar rate", "The size bands are in US dollars, and the run has no "
                                        "rate between the dollar and its currency."),
+    NO_THEMES: ("No themes", "The run's data had no scores for the themes asked for."),
 }
 
 

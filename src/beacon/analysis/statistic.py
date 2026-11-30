@@ -142,6 +142,14 @@ class Statistic(StrEnum):
     STYLE_BOX = "style_box"
     STYLE_CLASSIFICATION = "style_classification"
 
+    # Portfolio, by theme
+    THEME_POSITIONS = "theme_positions"
+    THEME_BOX = "theme_box"
+    THEME_CLASSIFICATION = "theme_classification"
+    STYLE_THEME_POSITIONS = "style_theme_positions"
+    STYLE_THEME_BOX = "style_theme_box"
+    STYLE_THEME_CLASSIFICATION = "style_theme_classification"
+
     # Factors
     FACTOR_EXPOSURES = "factor_exposures"
     FACTOR_RETURNS = "factor_returns"

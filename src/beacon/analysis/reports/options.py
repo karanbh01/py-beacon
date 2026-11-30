@@ -18,6 +18,7 @@ from ..performance.members import FREQUENCIES, MONTHLY, WEEKLY, RiskReturnSettin
 from ..performance.risk_rating import RiskRatingSettings
 from ..performance.settings import AnalysisSettings
 from ..performance.style import THREE_YEARS, YEAR, StyleSettings
+from ..performance.themes import ThemeSettings
 
 DAILY, MONTH_END = "daily", "month_end"
 STEPS = (DAILY, MONTH_END)
@@ -233,6 +234,7 @@ class AnalysisOptions:
     selection: SelectionOptions = field(default_factory=SelectionOptions)
     exposures: ExposuresOptions = field(default_factory=ExposuresOptions)
     style: StyleSettings = field(default_factory=StyleSettings)
+    theme: ThemeSettings = field(default_factory=ThemeSettings)
     risk_rating: RiskRatingSettings = field(default_factory=RiskRatingSettings)
     risk_return: RiskReturnSettings = field(default_factory=RiskReturnSettings)
 
@@ -423,6 +425,16 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
         "growth": Described("Growth over", "The earnings and sales growth the style is "
                             "measured on.", choices=(YEAR, THREE_YEARS),
                             choice_labels={YEAR: "A year", THREE_YEARS: "Three years, a year"}),
+    }),
+    "theme": ("Theme box", {
+        "themes": Described("Themes", "The themes names are placed by, each a code, its field "
+                            "in the themes features dataset, and a label.", items="theme"),
+        "mixed_from": Described("Mixed from", "The length of a name's theme scores mixed "
+                                "starts at; core is below it.", unit="fraction", minimum=0.0,
+                                maximum=1.0),
+        "thematic_from": Described("Thematic from", "The length of a name's theme scores "
+                                   "thematic starts at.", unit="fraction", minimum=0.0,
+                                   maximum=1.0),
     }),
     "risk_rating": ("Risk rating", {
         "volatility_bounds": Described("Volatility bounds", "The annualised volatility each "

@@ -256,6 +256,51 @@ The `style` options section holds the band edges (`large_from`, `mid_from`),
 the scale's ends (`top`, `bottom`) and the growth measure (`growth`: `year`,
 or `three_years` for the yearly rate over three years).
 
+## Theme box
+
+The `theme_positions`, `theme_box` and `theme_classification` statistics
+place each name held on the fund's last day in a theme box, by size (large,
+mid, small) and theme (core, mixed, thematic), and `style_theme_positions`,
+`style_theme_box` and `style_theme_classification` in a style and theme box,
+by style (value, blend, growth) and theme, from its theme scores at the
+latest rebalance (`beacon.analysis.performance.themes`). Themes sit beside
+the risk model, never inside it.
+
+**Theme scores are a features dataset of type `themes`**: a field a theme,
+the value the share of the business in it, from 0 to 1, in force from its
+date to the next and read point in time as the fundamentals are. A run keeps
+every name's scores on every theme the data has at each rebalance, and a
+name with no score on a theme scores 0 on it, so a name with none is core.
+A run whose data had no scores for the themes asked for has no theme figures
+(`no_themes`), and one stored before themes were kept has none either
+(`run_predates`).
+
+**A name's theme place comes from the length of its scores**: the square
+root of the sum of their squares, capped at 1. It runs from 0 to 3, linear
+within each band: a length of 0 to 0.15 is 0 to 1 (core), 0.15 to 0.5 is 1 to
+2 (mixed), and 0.5 to 1 is 2 to 3 (thematic), so a pure play is at 3. Its size
+and style places are the style box's. A cell is the floor of a place, so a
+name exactly on 0.15 is mixed.
+
+**A portfolio's theme place comes from its own scores**, not from its names'
+places: each theme's weighted average score over its names, then the length
+and the bands. A portfolio of four pure plays, one on each of four themes,
+scores a quarter on each, a length of 0.5 and a place of 2, thematic, though
+each of its names is at 3. So does one holding half a pure play and half a
+bank. Its size and style centres are the weighted means of its names'
+places, as in the style box, and its weights are rescaled over the names
+placed: `theme_box` and `style_theme_box` give each portfolio's coverage.
+`theme_classification` and `style_theme_classification` give each
+portfolio's centres and the cell they fall in (for example large mixed).
+
+The `theme` options section holds the themes, each a code (its field in the
+dataset) and a label, by default `ai` (AI), `clean_energy` (Clean energy),
+`space` (Space) and `biotechnology` (Biotechnology), and the cuts
+(`mixed_from`, 0.15, and `thematic_from`, 0.5). A theme can be given as its
+code alone, a `[code, label]` pair or `{"code": ..., "label": ...}`. The
+theme box reads the style section's size bands, and the style and theme box
+its growth measure too.
+
 ## Income, AUM and flows
 
 | Method | Gives |

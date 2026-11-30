@@ -16,7 +16,17 @@ from ...performance.crises import AFTER_MONTHS
 from ...placement import PART_OF
 from ..context import Context
 from ..statistics import Catalogue, StatisticSpec
-from . import attribution, performance, portfolio, rating, relative, risk, risk_return, style
+from . import (
+    attribution,
+    performance,
+    portfolio,
+    rating,
+    relative,
+    risk,
+    risk_return,
+    style,
+    themes,
+)
 from .columns import COLUMNS
 from .forms import forms_of
 
@@ -95,7 +105,7 @@ CATALOGUE = Catalogue({statistic.id: replace(statistic, part=PART_OF[statistic.i
                                               columns=statistic.columns
                                               or COLUMNS.get(statistic.id, ()))
                        for module in (performance, rating, risk_return, relative, portfolio,
-                                      style, risk, attribution)
+                                      style, themes, risk, attribution)
                        for statistic in module.statistics()})
 
 # The categories, in the order the formulas page and the reports read them.

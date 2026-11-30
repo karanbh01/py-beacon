@@ -191,7 +191,7 @@ def style_box(positions: pd.DataFrame,
     style_cells = np.array(STYLES, dtype=object)[cells(positions["style"])]
 
     for portfolio in portfolios:
-        shares = _shares(positions, portfolio)
+        shares = placed_shares(positions, portfolio)
 
         if shares is None:
             box[portfolio] = None
@@ -213,7 +213,7 @@ def style_classification(positions: pd.DataFrame,
     rows = []
 
     for portfolio in portfolios:
-        shares = _shares(positions, portfolio)
+        shares = placed_shares(positions, portfolio)
 
         if shares is None:
             continue
@@ -298,8 +298,8 @@ def cells(positions: pd.Series) -> np.ndarray:
     return found
 
 
-def _shares(positions: pd.DataFrame,
-            portfolio: str) -> np.ndarray | None:
+def placed_shares(positions: pd.DataFrame,
+                  portfolio: str) -> np.ndarray | None:
     """*portfolio*'s weights over its placed names, summing to 1; None when it
     has no weights or holds none of them."""
     if portfolio not in positions or positions[portfolio].isna().all():

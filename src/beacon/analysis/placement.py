@@ -46,7 +46,8 @@ PLACED = {
         relative_drawdowns tracking_difference_by_year""",
     HOLDINGS: """
         holdings_count holdings_range holdings_distribution characteristics group_weights
-        group_exposures style_box style_classification""",
+        group_exposures style_box style_classification theme_box theme_classification
+        style_theme_box style_theme_classification""",
     TRADING: """
         one_way_turnover two_way_turnover trade_counts costs cost_per_traded cash_trading
         cash_band cash_band_events""",
@@ -56,7 +57,7 @@ PLACED = {
     ATTRIBUTION: """
         contribution active_attribution brinson currency_attribution factor_attribution
         implementation_breakdown""",
-    INSTRUMENT: "style_positions",
+    INSTRUMENT: "style_positions theme_positions style_theme_positions",
 }
 
 PART_OF = {statistic_id: part for part, ids in PLACED.items() for statistic_id in ids.split()}

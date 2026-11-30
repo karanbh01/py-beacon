@@ -1,7 +1,7 @@
 # src/beacon/analysis/analytics/holdings.py
 """
 A run's holdings analytics: what each portfolio held: how many names, their
-groups and their style.
+groups, their style and their themes.
 
     holdings = result.analytics.portfolio.holdings
     holdings.holdings_count(as_of="2024-06-28", of="all")
@@ -17,14 +17,15 @@ from .category import Category, Day
 
 class HoldingsCategory(Category):
     """A run's holdings analytics: what each portfolio held: how many names,
-    their groups and their style. Each method is a statistic, named by its
+    their groups, their style and their themes. Each method is a statistic, named by its
     id; its keywords pick the form it is given in
     (`beacon.analysis.analytics.forms`)."""
 
     name = "holdings"
     statistics = ("holdings_count", "holdings_range", "holdings_distribution", "characteristics",
                   "group_weights", "group_exposures", "style_box",
-                  "style_classification")
+                  "style_classification", "theme_box", "theme_classification",
+                  "style_theme_box", "style_theme_classification")
 
     # -- names ----------------------------------------------------------------
 
@@ -83,3 +84,25 @@ class HoldingsCategory(Category):
         """The size and style each portfolio's weight is centred on, such as
         large blend."""
         return self._get("style_classification")
+
+    # -- themes ---------------------------------------------------------------
+
+    def theme_box(self) -> Any:
+        """Each portfolio's weight in each of the nine size and theme
+        cells."""
+        return self._get("theme_box")
+
+    def theme_classification(self) -> Any:
+        """The size and theme each portfolio is centred on, such as large
+        mixed; its theme centre is its place from its own scores."""
+        return self._get("theme_classification")
+
+    def style_theme_box(self) -> Any:
+        """Each portfolio's weight in each of the nine style and theme
+        cells."""
+        return self._get("style_theme_box")
+
+    def style_theme_classification(self) -> Any:
+        """The style and theme each portfolio is centred on, such as growth
+        thematic; its theme centre is its place from its own scores."""
+        return self._get("style_theme_classification")

@@ -48,7 +48,7 @@ CLASSIFICATION_COLUMNS = (Column("portfolio", "Portfolio", labels={FUND: "Fund",
                           Column("style_centre", "Style centre"))
 
 
-def _placed(context: Context) -> tuple[pd.DataFrame, dict[str, float | None]]:
+def placed(context: Context) -> tuple[pd.DataFrame, dict[str, float | None]]:
     """The positions on the fund's last day and each portfolio's coverage,
     worked out once for the three statistics."""
     found: tuple[pd.DataFrame, dict[str, float | None]] = memo(
@@ -84,17 +84,17 @@ def _work_out(context: Context) -> tuple[pd.DataFrame, dict[str, float | None]]:
 
 
 def _positions(context: Context) -> pd.DataFrame:
-    return _placed(context)[0]
+    return placed(context)[0]
 
 
 def _box(context: Context) -> Summarised:
-    positions, covered = _placed(context)
+    positions, covered = placed(context)
 
     return Summarised(style.style_box(positions, tuple(PORTFOLIOS)), {"coverage": covered})
 
 
 def _classification(context: Context) -> pd.DataFrame:
-    return style.style_classification(_placed(context)[0], tuple(PORTFOLIOS))
+    return style.style_classification(placed(context)[0], tuple(PORTFOLIOS))
 
 
 def statistics() -> list[StatisticSpec]:

@@ -62,7 +62,7 @@ class InstrumentLevel(Category):
     statistics given a row a name."""
 
     name = "instrument"
-    statistics = ("style_positions",)
+    statistics = ("style_positions", "theme_positions", "style_theme_positions")
     extras = (*name_figures.FIGURES, "average_weight", "days_to_sell", "traded_value", "table",
               "profile")
 
@@ -70,6 +70,16 @@ class InstrumentLevel(Category):
         """Where each name held sits by size and style, from 0 to 3 on each,
         with each portfolio's weight in it."""
         return self._get("style_positions")
+
+    def theme_positions(self) -> Any:
+        """Where each name held sits by size and theme, from 0 to 3 on each,
+        with each portfolio's weight in it."""
+        return self._get("theme_positions")
+
+    def style_theme_positions(self) -> Any:
+        """Where each name held sits by style and theme, from 0 to 3 on
+        each, with each portfolio's weight in it."""
+        return self._get("style_theme_positions")
 
     def total_return(self,
                      *,

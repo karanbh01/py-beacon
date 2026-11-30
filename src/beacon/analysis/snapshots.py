@@ -278,6 +278,60 @@ def _trailing_dividends(source: DataFetcher,
     return table
 
 
+# The features dataset theme scores are read from: a field a theme, each
+# value the share of the business in it.
+THEMES_TYPE = "themes"
+
+
+def theme_snapshots(source: DataFetcher,
+                    names: list[str],
+                    dates: list[pd.Timestamp]) -> pd.DataFrame:
+    """Each name's theme scores as they stood on each of *dates*.
+
+    Every field of the ``themes`` features dataset is a theme, and its value
+    the share of the name's business in it, from 0 to 1. A score is the one
+    in force on the date, by `DataFetcher.fetch_feature`'s rules, as the
+    ratios of `characteristics_snapshots` are.
+
+    Args:
+        source: The data the run used.
+        names: The names to describe.
+        dates: The days to describe them on.
+
+    Returns:
+        pd.DataFrame: Indexed by date, with ``IDENTIFIER`` and a column for
+        each theme the data has, missing where a name has no score in force.
+        A name with no score in force on a date has no row for it. With no
+        themes data there are no theme columns.
+    """
+    # BN-489: every theme the data has is kept, so an
+    # analysis asked about other themes than the defaults still finds them.
+    codes = source.features.fields(THEMES_TYPE)
+    empty = pd.DataFrame({IDENTIFIER: pd.Series(dtype=object),
+                          **{code: pd.Series(dtype=float) for code in codes}},
+                         index=pd.DatetimeIndex([]))
+
+    if not codes or not dates or not names:
+        return empty
+
+    scores = {code: source.features.table_as_of(names, code, dates, THEMES_TYPE)
+              for code in codes}
+    frames = []
+
+    for date in dates:
+        values = pd.DataFrame({code: found.loc[date] for code, found in scores.items()},
+                              index=names).dropna(how="all")
+
+        if values.empty:
+            continue
+
+        values.insert(0, IDENTIFIER, values.index.astype(str))
+        values.index = pd.DatetimeIndex([date] * len(values))
+        frames.append(values)
+
+    return pd.concat(frames) if frames else empty
+
+
 # The column of `traded_value_snapshots`.
 TRADED_VALUE = "TRADED_VALUE"
 
