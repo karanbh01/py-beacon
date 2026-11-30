@@ -7,6 +7,7 @@ import pandas as pd
 from pandas.api.types import is_bool_dtype, is_numeric_dtype
 
 from ....catalogue import COUNT, DAYS, FRACTION, MONEY, RATIO
+from ...reports.catalogue.themes import THEME_LABELS
 from ...reports.statistics import Column
 from .trading import EVENT_LABELS
 
@@ -35,7 +36,8 @@ LABELS = {"target": "Target", "screened": "After the screens", "weight": "Traded
           COUNTRY: "Country", SECTOR: "Sector", CURRENCY: "Currency",
           "r_squared": "R-squared", "observations": "Observations",
           "size_position": "Size position", "style_position": "Style position", "size": "Size",
-          "style": "Style", "moved": "Moved box", "name": "Name", "market_cap": "Market cap",
+          "style": "Style", "theme_position": "Theme position", "theme": "Theme",
+          "moved": "Moved box", "name": "Name", "market_cap": "Market cap",
           "free_float": "Free float", "type": "Type", "amount": "Amount or ratio",
           "side": "Side", "quantity": "Shares", "price": "Price", "notional": "Notional",
           "cost": "Cost", "impact": "Market impact", "reason": "Reason", "tags": "Tags",
@@ -45,7 +47,8 @@ LABELS = {"target": "Target", "screened": "After the screens", "weight": "Traded
           "passed": "Passed",
           "period": "Period", "start": "From", "return": "Return", "volatility": "Volatility"}
 UNITS = {"value": MONEY, "traded_value": MONEY, "days_to_sell": DAYS, "observations": COUNT,
-         "market_cap": MONEY, "size_position": None, "style_position": None, "amount": None,
+         "market_cap": MONEY, "size_position": None, "style_position": None,
+         "theme_position": None, "amount": None,
          "quantity": None, "price": MONEY, "notional": MONEY, "cost": MONEY, "impact": MONEY,
          "rule": None, "measured": None, "threshold": None, "difference": None}
 # The labels of a column of codes, by code.
@@ -53,7 +56,7 @@ CODES = {"event": EVENT_LABELS,
          "comparison": {"gt": "Above", "ge": "At least", "lt": "Below", "le": "At most",
                         "eq": "Equal to", "ne": "Not equal to", "in": "One of",
                         "between": "Between"},
-         "period": PERIODS}
+         "period": PERIODS, "theme": THEME_LABELS}
 
 # The attributes a part gives its columns' own units in, by column, and the
 # labels of the codes its factor columns are named by.

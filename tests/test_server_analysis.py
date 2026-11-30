@@ -271,11 +271,13 @@ class TestAName_sProfile:
         fund = [row[0] for row in daily["data"]]
 
         # The run is too short for its risk model (BN-470, BN-471), and its
-        # data scores no name on a theme (BN-490).
-        missing = {"risk", "factor_exposures", "theme_exposures", "theme_betas"}
+        # data scores no name on a theme (BN-490, BN-491).
+        missing = {"risk", "factor_exposures", "theme_exposures", "theme_betas", "theme",
+                   "style_theme"}
         assert set(found["parts"]) == set(kept.parts) - missing
         assert set(found["unavailable"]) == missing
         assert found["unavailable"]["theme_betas"] == found["unavailable"]["theme_exposures"]
+        assert found["unavailable"]["theme"] == found["unavailable"]["theme_exposures"]
         assert [column["name"] for column in daily["columns"]] == list(kept.daily_weights.columns)
         assert daily["dates"][0] == kept.daily_weights.index[0].strftime("%Y-%m-%d")
         assert fund == pytest.approx(kept.daily_weights["fund"].tolist(), rel=1e-12)

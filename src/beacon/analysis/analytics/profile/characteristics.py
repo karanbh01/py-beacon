@@ -39,14 +39,24 @@ def style_positions(name: str,
     found.columns = pd.Index(STYLE_COLUMNS, dtype=object)
     found[["size", "style"]] = found[["size", "style"]].where(found[["size", "style"]].notna(),
                                                              None)
-    boxes = pd.Series([None if size is None else f"{size} {cell}"
-                       for size, cell in zip(found["size"], found["style"], strict=True)],
-                      index=found.index, dtype=object)
-    known = boxes.dropna()
-    moved = known.ne(known.shift()) & known.shift().notna()
-    found["moved"] = moved.reindex(found.index).fillna(False).astype(bool)
+    found["moved"] = moved(found["size"], found["style"])
 
     return found.rename_axis("DATE")
+
+
+def moved(down: pd.Series,
+          across: pd.Series) -> pd.Series:
+    """Whether each row's cell, *down* by *across*, differs from the last
+    one placed before it: False for the first and for a row not placed (a
+    blank cell)."""
+    # BN-491: shared by the style, theme and style and theme parts.
+    boxes = pd.Series([None if row is None else f"{row} {cell}"
+                       for row, cell in zip(down, across, strict=True)],
+                      index=down.index, dtype=object)
+    known = boxes.dropna()
+    changed = known.ne(known.shift()) & known.shift().notna()
+
+    return changed.reindex(down.index).fillna(False).astype(bool)
 
 
 def key_data(name: str,

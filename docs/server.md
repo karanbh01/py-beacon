@@ -290,7 +290,15 @@ return less the market's, with no style factors, each beta with its
 t-statistic, and the regression's R-squared. A run whose data had no scores
 for the themes gives both as unavailable. `style` has a row a rebalance: the
 name's place in the style box, by position and by cell, and whether it moved
-cell; a stored run's are read from what its analysis kept. `key_data` has a row a rebalance: the reference fields the run kept
+cell; a stored run's are read from what its analysis kept. `theme` and
+`style_theme` have the same rows: the name's place in the theme box, by size
+and theme (`size_position`, `theme_position`, `size`, `theme`), and in the
+style and theme box, by style and theme (`style_position`, `theme_position`,
+`style`, `theme`), each position from 0 to 3, the `theme` column's `labels`
+naming core, mixed and thematic, and whether it moved cell. Its theme place is
+the length of its scores that rebalance through the analysis options' cuts,
+a name with no score being core, and a run whose data had no scores for the
+themes gives both as unavailable. `key_data` has a row a rebalance: the reference fields the run kept
 for it, its market cap and its average daily traded value, and with the data
 store loaded its name and free float. `corporate_actions` has a row for each
 action on it in the window, dated by its ex-date, with its type and amount.

@@ -14,6 +14,8 @@ One name over a run: `result.analytics.instrument.profile(name)`.
     profile.theme_exposures            # a row a rebalance
     profile.theme_betas                # a row a rebalance
     profile.style                      # a row a rebalance
+    profile.theme                      # a row a rebalance
+    profile.style_theme                # a row a rebalance
     profile.key_data                   # a row a rebalance
     profile.corporate_actions          # a row an action
     profile.trades                     # a row a trade
@@ -135,6 +137,13 @@ places the names held on the run's last day, and whether its cell differs
 from the one before (``moved``); blank where no portfolio held it or it had
 no market cap.
 
+``theme`` and ``style_theme`` have the same rows: where the name sat in the
+theme box, by size and theme, and in the style and theme box, by style and
+theme (`beacon.analysis.performance.themes`), by position and by cell
+(``theme``: core, mixed or thematic), and whether its cell moved. Its theme
+place is the length of its scores that day, capped at 1, through the
+``theme`` options' cuts; a name with no score that day is core.
+
 ``key_data`` has a row for each rebalance: the reference fields the run kept
 for the name (its currency and exchange, and the sector, country and others
 it grouped by), its market cap (``market_cap``) and average daily traded
@@ -192,10 +201,9 @@ from typing import Any
 import pandas as pd
 
 from ....exceptions import CalculationError
-from ...panels import NAME_RETURNS, REFERENCE
+from ...performance.themes import SIZE, STYLE
 from ...reports.catalogue.themes import kept_themes
 from ...reports.statistics import TOO_SHORT, Unavailable
-from ...risk.liquidity import PORTFOLIOS
 from ..groupings import FREQUENCIES
 from . import (
     characteristics,
@@ -210,18 +218,20 @@ from . import (
 )
 from .columns import ACTIVE, LABELS, REBALANCE, columns_of
 from .risk import liquidity_dates, liquidity_of
+from .window import RunWindow
 
 # BN-487: the periods ``attribution`` is given by.
 BY = (*FREQUENCIES, REBALANCE)
 
 
-class Profile:
+class Profile(RunWindow):
     """One name over a run: a dated table a part, worked out when first
     asked for."""
 
     parts = ("rebalance_weights", "daily_weights", "attribution", "period_statistics", "risk",
              "liquidity", "factor_exposures", "factor_betas", "theme_exposures", "theme_betas",
-             "style", "key_data", "corporate_actions", "trades", "events", "selection")
+             "style", "theme", "style_theme", "key_data", "corporate_actions", "trades",
+             "events", "selection")
 
     def __init__(self,
                  name: str,
@@ -404,6 +414,27 @@ class Profile:
         return characteristics.style_positions(self.name, self._whole, self.days())
 
     @cached_property
+    def theme(self) -> pd.DataFrame:
+        """At each rebalance: where the name sat in the theme box, by size
+        and theme, and whether it moved cell.
+
+        Raises:
+            Unavailable: As `theme_exposures` is, or as `style` is.
+        """
+        # BN-491.
+        return self._themed(SIZE)
+
+    @cached_property
+    def style_theme(self) -> pd.DataFrame:
+        """At each rebalance: where the name sat in the style and theme box,
+        by style and theme, and whether it moved cell.
+
+        Raises:
+            Unavailable: As `theme` is.
+        """
+        return self._themed(STYLE)
+
+    @cached_property
     def key_data(self) -> pd.DataFrame:
         """At each rebalance: the name's reference fields, market cap and
         traded value, and with the data store its name and free float.
@@ -454,62 +485,14 @@ class Profile:
         return selection.selection(self.name, self._context.run.tables, self.days(),
                                    self._context.options.selection.near_miss)
 
-    def comparator(self) -> str | None:
-        """The comparator active figures are measured against: the one
-        given, else the one the analysis tracks."""
-        against: str | None = self._against or self._context.tracked
+    def _themed(self,
+                down: str) -> pd.DataFrame:
+        """The name's place in the box of *down* (size or style) by theme at
+        each of the ``style`` part's rebalances."""
+        settings = self._context.options.theme
+        kept = kept_themes(self._context.run.tables, settings)
 
-        return against
-
-    def rebalances(self) -> list[pd.Timestamp]:
-        """The run's rebalances."""
-        reference = self._context.run.tables.get(REFERENCE)
-
-        if reference is None or reference.empty:
-            return []
-
-        return sorted(pd.Timestamp(day) for day in reference.index.get_level_values(0).unique())
-
-    def _within(self) -> list[pd.Timestamp]:
-        """The run's rebalances in the analysis window."""
-        days = self.days()
-
-        return [day for day in self.rebalances() if days[0] <= day <= days[-1]]
-
-    def _returns(self) -> pd.Series:
-        """The name's daily returns the run kept; none when it kept none."""
-        returns = self._whole.run.tables[NAME_RETURNS]
-        returns = returns.set_axis(returns.columns.astype(str), axis=1)
-
-        return returns[self.name] if self.name in returns.columns else pd.Series(dtype=float)
-
-    def days(self) -> pd.DatetimeIndex:
-        """The analysis window's days, or `Unavailable` when it has none."""
-        found = pd.DatetimeIndex(self._context.performance.returns.index)
-
-        if not len(found):
-            raise Unavailable(TOO_SHORT)
-
-        return found
-
-    def portfolios(self) -> dict[str, pd.DataFrame]:
-        """Each portfolio's daily weights the run kept, by portfolio."""
-        tables = self._context.run.tables
-        found = {book: tables.get(table_name) for book, table_name in PORTFOLIOS.items()}
-
-        return {book: held for book, held in found.items()
-                if held is not None and not held.empty}
-
-    def _fitted(self,
-                table: str) -> pd.DataFrame:
-        """A table of the risk model's work at every rebalance
-        (`Context.name_risk`, `Context.name_exposures`)."""
-        try:
-            found: pd.DataFrame = getattr(self._whole, table)
-        except CalculationError as error:
-            raise Unavailable(TOO_SHORT, str(error)) from error
-
-        return found
+        return themes.theme_positions(self.name, self.style, kept, settings, down)
 
     def __repr__(self) -> str:
         return f"Profile({self.name!r}: {', '.join(self.parts)})"

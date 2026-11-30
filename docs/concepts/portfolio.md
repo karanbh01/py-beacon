@@ -303,6 +303,11 @@ code alone, a `[code, label]` pair or `{"code": ..., "label": ...}`. The
 theme box reads the style section's size bands, and the style and theme box
 its growth measure too.
 
+A name's place in both boxes at each rebalance is in its profile, as the
+`theme` and `style_theme` parts (`instrument.profile(name)`), beside its
+place in the style box (`style`): by position and by cell, and whether it
+moved cell since the rebalance before.
+
 Each portfolio's weighted average score on each theme at each rebalance is
 the `theme_exposures` statistic, and each theme's daily return and a name's
 betas to the themes are in [risk analysis](risk-analysis.md), beside the
