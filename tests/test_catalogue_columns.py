@@ -77,5 +77,7 @@ def test_the_columns_listed_are_the_table_s(contexts,
             assert list(table.columns) == [column.name for column in statistic.columns]
             return
 
-    # Share classes are measured in their own tests (test_dealing).
-    assert statistic_id == "class_costs"
+    # Share classes are measured in their own tests (test_dealing), and the
+    # thematic statistics, which need theme scores, in test_thematic_risk.
+    assert statistic_id in ("class_costs", "thematic_forecast_check",
+                            "thematic_risk_contributions")

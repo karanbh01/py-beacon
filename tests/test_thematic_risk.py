@@ -252,6 +252,11 @@ class TestTheStatistics:
 
     def test_the_contributions_and_their_summary(self):
         found = CATALOGUE["thematic_risk_contributions"].compute(context())
+
+        # Its columns are the ones the catalogue lists (test_catalogue_columns
+        # has no run with theme scores).
+        assert list(found.table.columns) == [column.name for column in
+                                             CATALOGUE["thematic_risk_contributions"].columns]
         summary = found.summary
         parts = [summary["factors"][factor]["contribution"] for factor in ("market", "ai",
                                                                             "space")]
