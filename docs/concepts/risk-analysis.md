@@ -215,6 +215,18 @@ theme is near 1. An unthemed name's is near 0, a little below it when the
 theme's names are a large share of the market's cap, since the market's
 return holds some of the theme's.
 
+**The fund's theme betas.** The `theme_betas` statistic fits the same
+thematic model to the fund: its daily returns over the risk-free rate
+regressed on the market's return and every theme's return together, with no
+style factors, over the whole run. It has a row for the intercept (`alpha`),
+the market and each theme by its code, each with its coefficient, standard
+error and t-statistic, and its summary gives the R-squared, the days fitted
+on and each theme's label by its code. Like `factor_betas` it rolls:
+`result.analytics.portfolio.risk.theme_betas(rolling=126)` has a row a day,
+the market's and each theme's beta over the 126 days to it. It is
+unavailable, as the theme exposures are, when the run has no theme scores,
+as with the sample dataset, and without the data store.
+
 ## Value at risk and expected shortfall
 
 Both are losses, reported as positive numbers: a one-day 99% value at risk of

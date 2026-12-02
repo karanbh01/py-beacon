@@ -4,9 +4,10 @@ The theme box statistics: where each name the run holds sits by size and
 theme, and by style and theme, each portfolio's weight in the nine cells of
 each box, and each portfolio's centre (`beacon.analysis.performance.themes`),
 on the fund's last day; and each portfolio's exposure to the themes at each
-rebalance, which the risk statistics give beside its factor exposures.
+rebalance, and the fund's betas to the market and the themes, which the
+risk statistics give beside its factor exposures and betas.
 """
-# BN-489; BN-490 the exposures.
+# BN-489; BN-490 the exposures; BN-493 the betas.
 from collections.abc import Mapping
 from typing import Any
 
@@ -18,6 +19,8 @@ from ...data import BENCHMARK, INDEX
 from ...panels import REFERENCE, THEMES
 from ...performance import themes
 from ...performance.portfolio import FUND, PORTFOLIOS
+from ...risk import theme_betas
+from ...risk.theme_returns import ThemeReturns
 from ...snapshots import IDENTIFIER
 from ..context import Context
 from ..statistics import (
@@ -150,6 +153,35 @@ def exposures(context: Context) -> Summarised:
     # BN-490: named by code, as a factor's columns are by its name, with the
     # labels beside them, since the themes are a setting.
     return Summarised(frame(pd.concat(found, axis=1)), {"labels": settings.labels})
+
+
+def betas(context: Context) -> Summarised:
+    """The fund's daily returns over the risk-free rate regressed on the
+    market's and every theme's together over the run: a row for the
+    intercept (``alpha``), the market and each theme by its code, each
+    coefficient with its standard error and t-statistic; its summary gives
+    the R-squared, the days fitted on and each theme's label by its code
+    (``labels``)."""
+    found = theme_betas.regression(_theme_returns(context))
+
+    return Summarised(found.coefficients, {"r_squared": found.r_squared,
+                                           "observations": found.observations,
+                                           "labels": context.options.theme.labels})
+
+
+def rolling_betas(context: Context) -> pd.DataFrame:
+    """The fund's beta to the market and to each theme over the rolling
+    window to each day."""
+    return theme_betas.rolling_betas(_theme_returns(context),
+                                     window=context.options.rolling.window)
+
+
+def _theme_returns(context: Context) -> ThemeReturns:
+    """The run's theme returns, or `Unavailable` when it kept no scores for
+    the themes, checked before the data store is read."""
+    kept_themes(context.run.tables, context.options.theme)
+
+    return context.theme_returns
 
 
 def rebalances(tables: Mapping[str, pd.DataFrame],

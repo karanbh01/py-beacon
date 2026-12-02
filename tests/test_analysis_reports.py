@@ -256,6 +256,7 @@ class TestTheBlock:
     def test_a_factsheet_core_needs_no_risk_model(self,
                                                   result):
         analyse(result, AnalysisRequest(remove={"factsheet": ["factor_betas",
+                                                              "theme_betas",
                                                               "average_correlation",
                                                               "top_weights"]}))
 

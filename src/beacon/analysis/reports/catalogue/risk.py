@@ -221,6 +221,12 @@ def statistics() -> list[StatisticSpec]:
              "fund to the factors, with t-statistics, R-squared and alpha.", _betas,
              unit="ratio", rolling=MODERATE, roll=_rolling_betas,
              settings=("rolling.window",)),
+        # BN-493: the market and the themes alone, as a name's theme betas.
+        stat("theme_betas", "Theme betas", FACTORS, TABLE, "Returns-based betas of the "
+             "fund to the market and the themes together, with t-statistics, R-squared "
+             "and alpha.", themes.betas, unit="ratio", rolling=MODERATE,
+             roll=themes.rolling_betas,
+             settings=("rolling.window", "theme.themes", "theme.basket")),
         stat("value_at_risk", "Value at risk", LOSS, FIGURES, "The loss exceeded one day (or "
              "more) in twenty or a hundred: historical, normal and Cornish-Fisher.",
              _loss(VAR), unit="fraction", rolling=MODERATE, settings=LOSS_SETTINGS,

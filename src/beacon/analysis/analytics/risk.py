@@ -31,7 +31,8 @@ class RiskCategory(Category):
                   "value_at_risk", "expected_shortfall", "stress_windows",
                   "portfolio_risk_return", "efficient_frontier",
                   "factor_exposures", "theme_exposures", "factor_returns", "factor_betas",
-                  "expected_risk", "forecast_check", "bias_test", "risk_contributions",
+                  "theme_betas", "expected_risk", "forecast_check", "bias_test",
+                  "risk_contributions",
                   "measured_contributions",
                   "diversification_ratio", "average_correlation",
                   "concentration_by_risk", "absorption_ratio", "herfindahl",
@@ -280,6 +281,16 @@ class RiskCategory(Category):
         """Returns-based betas of the fund to the factors, with
         t-statistics, R-squared and alpha."""
         return self._get("factor_betas", start=start, end=end, rolling=rolling, step=step)
+
+    def theme_betas(self,
+                    *,
+                    start: Day = None,
+                    end: Day = None,
+                    rolling: int | str | None = None,
+                    step: str | None = None) -> Any:
+        """Returns-based betas of the fund to the market and the themes
+        together, with t-statistics, R-squared and alpha."""
+        return self._get("theme_betas", start=start, end=end, rolling=rolling, step=step)
 
     # -- risk model -----------------------------------------------------------
 

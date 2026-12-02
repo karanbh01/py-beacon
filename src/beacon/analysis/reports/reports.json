@@ -26,6 +26,7 @@
     "income_yields",
     "etf_premium",
     "factor_betas",
+    "theme_betas",
     "average_correlation",
     "top_weights"
    ],
@@ -124,6 +125,7 @@
     "dividend_growth",
     "etf_premium",
     "factor_betas",
+    "theme_betas",
     "value_at_risk",
     "expected_shortfall",
     "stress_windows",
@@ -150,7 +152,8 @@
     "beta": "both",
     "correlation": "both",
     "alpha": "both",
-    "factor_betas": "both"
+    "factor_betas": "both",
+    "theme_betas": "both"
    }
   }
  },
@@ -313,6 +316,7 @@
     "theme_exposures",
     "factor_returns",
     "factor_betas",
+    "theme_betas",
     "value_at_risk",
     "expected_shortfall",
     "stress_windows",
@@ -372,6 +376,7 @@
     "theme_exposures",
     "factor_returns",
     "factor_betas",
+    "theme_betas",
     "value_at_risk",
     "expected_shortfall",
     "stress_windows",
@@ -395,6 +400,7 @@
     "volatility": "both",
     "max_drawdown": "both",
     "factor_betas": "both",
+    "theme_betas": "both",
     "value_at_risk": "both"
    }
   }
@@ -493,6 +499,7 @@
     "theme_exposures",
     "factor_returns",
     "factor_betas",
+    "theme_betas",
     "expected_risk",
     "risk_contributions",
     "factor_attribution"
@@ -508,6 +515,7 @@
     "theme_exposures",
     "factor_returns",
     "factor_betas",
+    "theme_betas",
     "expected_risk",
     "risk_contributions",
     "concentration_by_risk",
@@ -515,7 +523,8 @@
    ],
    "optional": [],
    "views": {
-    "factor_betas": "both"
+    "factor_betas": "both",
+    "theme_betas": "both"
    }
   }
  },
@@ -544,6 +553,7 @@
     "dividend_growth",
     "factor_returns",
     "factor_betas",
+    "theme_betas",
     "gini_and_entropy",
     "concentration_by_risk",
     "absorption_ratio",
@@ -571,6 +581,7 @@
     "theme_exposures",
     "factor_returns",
     "factor_betas",
+    "theme_betas",
     "herfindahl",
     "top_weights",
     "gini_and_entropy",
@@ -583,7 +594,8 @@
    ],
    "optional": [],
    "views": {
-    "factor_betas": "both"
+    "factor_betas": "both",
+    "theme_betas": "both"
    }
   }
  },

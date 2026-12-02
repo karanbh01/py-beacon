@@ -155,6 +155,7 @@ class Statistic(StrEnum):
     THEME_EXPOSURES = "theme_exposures"
     FACTOR_RETURNS = "factor_returns"
     FACTOR_BETAS = "factor_betas"
+    THEME_BETAS = "theme_betas"
 
     # Value at risk
     VALUE_AT_RISK = "value_at_risk"
