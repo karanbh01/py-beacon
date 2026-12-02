@@ -214,7 +214,8 @@ market's return and every theme's return together, with no style factors,
 over the same rolling window as its `factor_betas`, each beta with its
 t-statistic, the R-squared and the days fitted on. Their columns are named by
 the theme's code (`exposure/ai`, `beta/ai`, `t_stat/ai`) and labelled with
-its label ("AI", "AI beta", "AI t-statistic"). A pure play's beta to its
+its label ("AI", "AI beta", "AI t-statistic"). Each beta is shrunk toward
+its sector's, as the next section says. A pure play's beta to its
 theme is near 1. An unthemed name's is near 0, a little below it when the
 theme's names are a large share of the market's cap, since the market's
 return holds some of the theme's.
@@ -230,6 +231,81 @@ on and each theme's label by its code. Like `factor_betas` it rolls:
 the market's and each theme's beta over the 126 days to it. It is
 unavailable, as the theme exposures are, when the run has no theme scores,
 as with the sample dataset, and without the data store.
+
+## A name's betas, shrunk toward its sector's
+
+A name's betas from a regression on its own returns are noisy: over a
+252-day window a single stock's beta to a style factor or a theme can be
+far from its true value by chance alone. So each of them is shrunk toward
+the average of its sector's (Vasicek shrinkage):
+
+    b_shrunk = (1 - k) b_own + k b_sector
+    k = se^2 / (se^2 + tau^2)
+
+- `b_own` is the name's own beta and `se` its standard error.
+- `b_sector` is the mean of the own betas of its sector's peers.
+- `tau^2` is how much the peers' true betas differ: the variance of their
+  own betas (over n - 1) less the mean of their squared standard errors,
+  floored at 0.
+
+A precise beta (small `se`) barely moves; a noisy one moves most of the way
+to its sector's. When the peers' betas differ no more than their errors
+explain, `tau^2` is 0, `k` is 1 and the beta is the sector's average. A beta
+with no standard error, to a regressor that never moved, keeps its own.
+
+This applies to every beta of a regression of a single name's returns: the
+`factor_betas` part of a name's profile (on the market and the style
+factors) and its `theme_betas` part (on the market and the themes). Every
+coefficient is shrunk, the market's included, each on its own; the
+intercept is not. The fund's own betas are never shrunk: the `factor_betas`
+and `theme_betas` statistics and its beta to a comparator. Nor are a name's
+beta to a portfolio (its profile's `period_statistics`, the per-name
+table's `beta`) or the beta attribution's measured figures, which use the
+names' own betas so that they add up to the fund's.
+
+**Peers.** At each rebalance a name's peers are the names of the factor
+model's universe that day (the index's names) in the same sector, read
+from the run's reference snapshot at that rebalance by the `exposures`
+options' `sector_field` (`SECTOR` unless set). Each is regressed on the
+same series over the same window as the name, its last `window` days with a
+return up to the rebalance; a peer without that many among the last two
+windows of days is left out. A name with no sector, or whose sector has
+fewer than three peers with betas, is shrunk toward the average of every
+name in the universe instead, with `tau^2` measured over them all. With
+fewer than two names it keeps its own betas. The peers' fits are worked
+out once a rebalance and sector, so opening another name's profile reuses
+them.
+
+**The setting.** Shrinkage is on unless the `betas` options section
+(labelled Name betas) turns it off: `AnalysisOptions(betas=BetaOptions(shrinkage=False))`,
+or `{"betas": {"shrinkage": false}}` in the API's analysis options.
+
+**The profile's columns.** With shrinkage on, `beta/<x>` is the shrunk
+beta, and each coefficient has three more columns: `own/<x>`, the name's
+own beta; `sector/<x>`, the average it was shrunk toward; and `shrink/<x>`,
+`k`, from 0 to 1. They are labelled, for a theme coded `ai`, "AI beta",
+"AI beta (own)", "AI beta, sector average" and "AI shrink weight", the last
+a fraction and the others ratios. `t_stat/<x>` stays the own beta's
+t-statistic, beside `r_squared` and `observations`. With it off, `beta/<x>`
+is the own beta and the three columns are not there.
+
+**An example.** Three names in a sector have market betas of 1.0, 1.2 and
+1.4, each with a standard error of 0.1. Their average is 1.2 and their
+variance 0.04; less the mean squared error, 0.01, `tau^2` is 0.03. For the
+name at 1.4, `k = 0.01 / (0.01 + 0.03) = 0.25`, so its beta is shrunk to
+`0.75 x 1.4 + 0.25 x 1.2 = 1.35`. Had its standard error been 0.3, `k`
+would be `0.09 / 0.12 = 0.75` and its beta 1.25.
+
+```python
+from beacon.analysis.risk.shrinkage import shrunk_betas
+
+found = shrunk_betas(regressors, returns, sectors, window=252)
+found.own, found.sector, found.shrink, found.shrunk   # names by coefficients
+```
+
+`shrunk_betas` fits every name of a panel of returns at once and shrinks
+each toward its sector's by a mapping of name to sector, its peers the
+panel's other names.
 
 ## Value at risk and expected shortfall
 

@@ -166,7 +166,7 @@ class TestItsBetas:
         fitted = regressed(before["target"], before.drop(columns="target"), 252)
 
         assert found.attrs["window"] == WINDOW
-        assert found.loc[day, "beta/ai"] == pytest.approx(
+        assert found.loc[day, "own/ai"] == pytest.approx(
             fitted.coefficients.loc["ai", "coefficient"], rel=1e-10)
         assert found.loc[day, "t_stat/market"] == pytest.approx(
             fitted.coefficients.loc["market", "t_stat"], rel=1e-10)
@@ -187,12 +187,19 @@ class TestItsBetas:
         found = analytics.instrument.profile(PURE).theme_betas
         labels = {column.name: (column.label, column.unit) for column in columns_of(found)}
 
-        assert list(found.columns) == ["beta/market", *[f"beta/{code}" for code in CODES],
+        coded = ["market", *CODES]
+
+        assert list(found.columns) == [f"{prefix}/{code}"
+                                       for prefix in ("beta", "own", "sector", "shrink")
+                                       for code in coded] + [
                                        "t_stat/market",
                                        *[f"t_stat/{code}" for code in CODES],
                                        "r_squared", "observations"]
         assert labels["beta/ai"] == ("AI beta", "ratio")
         assert labels["t_stat/space"] == ("Space t-statistic", "ratio")
+        assert labels["own/ai"] == ("AI beta (own)", "ratio")
+        assert labels["sector/ai"] == ("AI beta, sector average", "ratio")
+        assert labels["shrink/ai"] == ("AI shrink weight", "fraction")
 
     def test_after_factor_betas_in_the_parts(self,
                                              analytics):

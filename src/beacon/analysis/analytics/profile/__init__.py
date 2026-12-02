@@ -117,7 +117,11 @@ the risk-free rate regressed on the run's daily factor returns over that
 window, each factor's beta and t-statistic (``beta/market``,
 ``t_stat/market``, ...), the regression's R-squared and the days fitted on.
 A single name's betas are much noisier than a portfolio's; the t-statistics
-say how much. Its ``attrs`` say the window.
+say how much. With the ``betas`` options' ``shrinkage`` (on unless turned
+off), each ``beta/`` is shrunk toward its sector's average
+(`beacon.analysis.risk.shrinkage`), beside the name's own (``own/``), the
+average (``sector/``) and the weight on it (``shrink/``); the t-statistic is
+the own beta's. Its ``attrs`` say the window.
 
 ``theme_exposures`` has a row for each rebalance: the name's score on each
 theme that day, by the theme's code (``exposure/ai``, ...), 0 where it had
@@ -125,7 +129,8 @@ none. ``theme_betas`` has a row for each rebalance with that window before
 it: its daily returns over the risk-free rate regressed on the market's and
 each theme's return together, with no style factors (``beta/market``,
 ``beta/ai``, ..., their t-statistics, the R-squared and the days fitted on;
-see `beacon.analysis.risk.theme_returns`); its ``attrs`` say the window.
+see `beacon.analysis.risk.theme_returns`), shrunk as ``factor_betas`` are;
+its ``attrs`` say the window.
 Each part's ``attrs["labels"]`` gives each theme's label by its code.
 
 ``style`` has a row for each rebalance the run kept the names'
@@ -362,7 +367,8 @@ class Profile(RunWindow):
 
         return factors.factor_betas(self.name, self._returns(), factor_returns, self._within(),
                                     context.options.rolling.window, context.run.risk_free_rate,
-                                    context.run.periods_per_year)
+                                    context.run.periods_per_year,
+                                    self._peers("factors", factor_returns))
 
     @cached_property
     def theme_exposures(self) -> pd.DataFrame:
@@ -399,7 +405,8 @@ class Profile(RunWindow):
 
         return themes.theme_betas(self.name, self._returns(), theme_returns, settings,
                                   self._within(), context.options.rolling.window,
-                                  context.run.risk_free_rate, context.run.periods_per_year)
+                                  context.run.risk_free_rate, context.run.periods_per_year,
+                                  self._peers("themes", theme_returns))
 
     @cached_property
     def style(self) -> pd.DataFrame:

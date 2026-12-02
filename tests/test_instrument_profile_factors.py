@@ -111,7 +111,8 @@ class TestItsBetas:
         fitted = regressed(before["target"], before.drop(columns="target"), 252)
 
         assert found.attrs == {"window": WINDOW}
-        assert found.loc[day, "beta/first"] == pytest.approx(
+        # BN-498: beta/ is shrunk toward the sector's; own/ is the name's.
+        assert found.loc[day, "own/first"] == pytest.approx(
             fitted.coefficients.loc["first", "coefficient"], rel=1e-10)
         assert found.loc[day, "t_stat/market"] == pytest.approx(
             fitted.coefficients.loc["market", "t_stat"], rel=1e-10)
@@ -131,6 +132,9 @@ class TestItsBetas:
         labels = {column.name: column.label for column in columns_of(profile.factor_betas)}
 
         assert labels["beta/first"] == "First beta"
+        assert labels["own/first"] == "First beta (own)"
+        assert labels["sector/first"] == "First beta, sector average"
+        assert labels["shrink/first"] == "First shrink weight"
         assert labels["t_stat/first"] == "First t-statistic"
 
     def test_without_the_data_store(self,

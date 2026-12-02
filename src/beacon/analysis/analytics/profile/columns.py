@@ -62,8 +62,13 @@ CODES = {"event": EVENT_LABELS,
 # labels of the codes its factor columns are named by.
 UNITS_ATTR, LABELS_ATTR = "units", "labels"
 
-# A factor's columns, named by the factor after the prefix.
-FACTOR_COLUMNS = {"exposure/": "{}", "beta/": "{} beta", "t_stat/": "{} t-statistic"}
+# A factor's columns, named by the factor after the prefix, and their units;
+# BN-498 the own beta, the sector's and the weight a beta is shrunk by.
+FACTOR_COLUMNS = {"exposure/": ("{}", RATIO), "beta/": ("{} beta", RATIO),
+                  "own/": ("{} beta (own)", RATIO),
+                  "sector/": ("{} beta, sector average", RATIO),
+                  "shrink/": ("{} shrink weight", FRACTION),
+                  "t_stat/": ("{} t-statistic", RATIO)}
 # A figure of the name against a portfolio, named ``<figure>/<portfolio>``.
 PORTFOLIO_COLUMNS = {"excess_return": ("Excess return over the {}", FRACTION),
                      "contribution": ("Contribution to the {}", FRACTION),
@@ -101,11 +106,11 @@ def _column(name: str,
 
         return Column(name, label.format(PORTFOLIO_NAMES[portfolio]), unit)
 
-    for prefix, label in FACTOR_COLUMNS.items():
+    for prefix, (label, unit) in FACTOR_COLUMNS.items():
         if name.startswith(prefix):
             code = name[len(prefix):]
 
-            return Column(name, label.format(labels.get(code) or _titled(code)), RATIO)
+            return Column(name, label.format(labels.get(code) or _titled(code)), unit)
 
     label = LABELS.get(name) or _titled(name)
 

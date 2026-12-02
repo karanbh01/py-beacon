@@ -225,6 +225,19 @@ class ExposuresOptions:
 
 
 @dataclass(frozen=True)
+class BetaOptions:
+    """How a name's betas from a regression on its own returns are given.
+
+    Attributes:
+        shrinkage: Whether each is shrunk toward its sector's average, the
+            sector read from the ``exposures`` section's ``sector_field``
+            (`beacon.analysis.risk.shrinkage`).
+    """
+    # BN-498 (Karan, 2026-12-01): on by default.
+    shrinkage: bool = True
+
+
+@dataclass(frozen=True)
 class AnalysisOptions:
     """Every choice a run's analysis makes, by section."""
     window: AnalysisSettings = field(default_factory=AnalysisSettings)
@@ -237,6 +250,7 @@ class AnalysisOptions:
     attribution: AttributionOptions = field(default_factory=AttributionOptions)
     selection: SelectionOptions = field(default_factory=SelectionOptions)
     exposures: ExposuresOptions = field(default_factory=ExposuresOptions)
+    betas: BetaOptions = field(default_factory=BetaOptions)
     style: StyleSettings = field(default_factory=StyleSettings)
     theme: ThemeSettings = field(default_factory=ThemeSettings)
     risk_rating: RiskRatingSettings = field(default_factory=RiskRatingSettings)
@@ -421,6 +435,12 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
                                    "is read from.",
                                    suggestions=("COUNTRY_DOMICILE", "COUNTRY_LISTING",
                                                 "REGION")),
+    }),
+    "betas": ("Name betas", {
+        "shrinkage": Described("Shrink toward the sector", "Shrink each name's regression "
+                               "betas toward its sector's (Vasicek): a noisy beta moves most of "
+                               "the way to its sector's average, a precise one barely moves. "
+                               "The sector is read from the exposures' sector field."),
     }),
     "style": ("Style box", {
         "large_from": Described("Large above", "The market cap, in US dollars, large starts "

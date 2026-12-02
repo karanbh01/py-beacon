@@ -10,6 +10,7 @@ from ...performance import formulas
 from ...reports.statistics import TOO_SHORT, Unavailable
 from ...risk import risk_store
 from ...risk.factors import ALPHA, regressed
+from ...risk.shrinkage import SectorTargets, shrink
 
 
 def factor_exposures(name: str,
@@ -45,12 +46,18 @@ def factor_betas(name: str,
                  rebalances: list[pd.Timestamp],
                  window: int,
                  risk_free_rate: float,
-                 periods_per_year: int) -> pd.DataFrame:
+                 periods_per_year: int,
+                 peers: SectorTargets | None = None) -> pd.DataFrame:
     """At each of *rebalances*: *name*'s daily returns over the risk-free
     rate regressed on the factor returns over the *window* days to it, each
     factor's beta and t-statistic, the regression's R-squared and the days
     it was fitted on; a rebalance with fewer days before it than *window*
     is left out.
+
+    With *peers*, each beta (``beta/<factor>``) is shrunk toward its
+    sector's (`beacon.analysis.risk.shrinkage`), beside the name's own
+    (``own/<factor>``), the sector's average (``sector/<factor>``) and the
+    weight on it (``shrink/<factor>``); the t-statistic is the own beta's.
 
     Raises:
         Unavailable: If no rebalance has *window* days before it.
@@ -67,8 +74,7 @@ def factor_betas(name: str,
 
         fitted = regressed(before[ALPHA], before.drop(columns=ALPHA), periods_per_year)
         coefficients = fitted.coefficients.drop(ALPHA)
-        rows[day] = {**{f"beta/{factor}": value
-                        for factor, value in coefficients["coefficient"].items()},
+        rows[day] = {**_betas(name, day, coefficients, peers),
                      **{f"t_stat/{factor}": value
                         for factor, value in coefficients["t_stat"].items()},
                      "r_squared": fitted.r_squared, "observations": fitted.observations}
@@ -80,3 +86,25 @@ def factor_betas(name: str,
     found.attrs = {"window": window}
 
     return found.rename_axis("DATE")
+
+
+def _betas(name: str,
+           day: pd.Timestamp,
+           coefficients: pd.DataFrame,
+           peers: SectorTargets | None) -> dict[str, float]:
+    """*name*'s betas fitted to *day*, shrunk toward its sector's with
+    *peers*, by column."""
+    # BN-498: the intercept is not shrunk, and was dropped before this.
+    own = coefficients["coefficient"]
+
+    if peers is None:
+        return {f"beta/{factor}": value for factor, value in own.items()}
+
+    average, weight, shrunk = shrink(own, coefficients["std_error"], peers.target(day, name))
+    found = {}
+
+    for prefix, values in (("beta/", shrunk), ("own/", own), ("sector/", average),
+                           ("shrink/", weight)):
+        found.update({f"{prefix}{factor}": float(value) for factor, value in values.items()})
+
+    return found

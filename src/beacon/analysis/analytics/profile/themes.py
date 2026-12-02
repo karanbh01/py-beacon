@@ -21,6 +21,7 @@ from ...performance.themes import (
     theme_scores,
 )
 from ...reports.statistics import TOO_SHORT, Unavailable
+from ...risk.shrinkage import SectorTargets
 from .characteristics import moved
 from .columns import LABELS_ATTR, UNITS_ATTR
 from .factors import factor_betas
@@ -60,17 +61,19 @@ def theme_betas(name: str,
                 rebalances: list[pd.Timestamp],
                 window: int,
                 risk_free_rate: float,
-                periods_per_year: int) -> pd.DataFrame:
+                periods_per_year: int,
+                peers: SectorTargets | None = None) -> pd.DataFrame:
     """At each of *rebalances*: *name*'s daily returns over the risk-free
     rate regressed on the market's return and each theme's (less the
     market's) over the *window* days to it, as `factor_betas` fits them, each
-    theme by its code.
+    theme by its code, and with *peers* shrunk toward its sector's as it
+    shrinks them.
 
     Raises:
         Unavailable: If no rebalance has *window* days before it.
     """
     found = factor_betas(name, name_returns, theme_returns, rebalances, window,
-                         risk_free_rate, periods_per_year)
+                         risk_free_rate, periods_per_year, peers)
     found.attrs[LABELS_ATTR] = settings.labels
 
     return found

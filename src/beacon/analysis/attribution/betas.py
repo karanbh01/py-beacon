@@ -198,6 +198,11 @@ def _forecast(run: RunData,
     """Each name's weight (less *against*'s) at *day*'s close times its
     figures, blank for a name held without them, and the same added up by
     group; None without figures."""
+    # BN-498: these figures are exposures, scores and the risk model's betas,
+    # none a regression of a name's own returns, so none is shrunk; the macro
+    # model's forecast (BN-499) will take the names' shrunk betas
+    # (`beacon.analysis.risk.shrinkage`). The measured split keeps the own
+    # betas, as only they add up to the fund's.
     if held is None or day is None:
         return None
 
