@@ -132,6 +132,18 @@ would misreport what the portfolio is doing.
 against roughly `k/n` (factors over assets) rather than against zero, since
 `k` free parameters always fit something.
 
+`F` and `D` weight every period the same by default, each estimated over
+`n - 1` as a sample covariance is. `half_life=` weights recent periods more:
+a period's weight halves every `half_life` periods back from the latest,
+and the same weights apply to the factor covariance and to each name's
+specific variance. `beacon.risk.covariance.weighted_covariance` and
+`weighted_variance` are the estimator itself, which every model in Beacon
+uses.
+
+```python
+recent = fit_factor_model(returns, z_scores(raw), half_life=63)
+```
+
 ## A global factor model
 
 Names in many markets need more than styles: country and currency effects are

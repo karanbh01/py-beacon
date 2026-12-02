@@ -128,6 +128,9 @@ class RiskModelOptions:
         weekly: Whether the global model is fitted on weekly returns.
         weeks: The weeks of returns before each rebalance the weekly model
             is fitted to.
+        half_life: The periods (days, or weeks for the weekly model) over
+            which a period's weight in the model halves, so recent returns
+            count more; every period the same when None.
     """
     window: int = 252
     structure: str = "auto"
@@ -137,6 +140,7 @@ class RiskModelOptions:
     currencies: bool = True
     weekly: bool = True
     weeks: int = 104
+    half_life: int | None = None
 
     def settings(self) -> Any:
         """These choices as the risk model's settings
@@ -149,7 +153,7 @@ class RiskModelOptions:
                                  country_field=self.country_field or None,
                                  minimum_names=self.minimum_names, sectors=self.sectors,
                                  currencies=self.currencies, weekly=self.weekly,
-                                 weeks=self.weeks)
+                                 weeks=self.weeks, half_life=self.half_life)
 
 
 @dataclass(frozen=True)
@@ -374,6 +378,11 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
         "weeks": Described("Weeks", "The weeks of returns before each rebalance the weekly "
                            "model is fitted to.", unit="weeks", suggestions=(52, 104, 156),
                            minimum=8),
+        "half_life": Described("Half-life", "The periods (days, or weeks for the weekly "
+                               "model) over which a period's weight in the model halves, so "
+                               "recent returns count more; every period counts the same when "
+                               "empty.", unit="count", suggestions=(63, 126, 252),
+                               minimum=1),
     }),
     "liquidity": ("Liquidity", {
         "participation": Described("Participation", "The share of a name's daily traded "

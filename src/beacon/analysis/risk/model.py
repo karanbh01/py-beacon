@@ -99,11 +99,15 @@ class RiskModelSettings:
             on the window's daily returns when not.
         weeks: For a global model on weekly returns, the weeks before each
             rebalance it is estimated on.
+        half_life: For a factor model, the periods (sessions, or weeks for
+            a weekly model) over which a period's weight in the factor
+            covariance and the specific variances halves, so recent returns
+            count more; None weights every period in the window the same.
 
     Raises:
         ValueError: If the kind, target or structure is unknown, the window
             is shorter than 20 sessions or the weeks than 8, the minimum
-            names below 1, or the intensity outside 0 to 1.
+            names or the half-life below 1, or the intensity outside 0 to 1.
     """
     kind: str = SAMPLE
     window: int = DEFAULT_WINDOW
@@ -116,6 +120,8 @@ class RiskModelSettings:
     currencies: bool = True
     weekly: bool = True
     weeks: int = DEFAULT_WEEKS
+    # BN-497: None by default, so the model's figures are as before.
+    half_life: int | None = None
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -145,8 +151,17 @@ class RiskModelSettings:
             raise ValueError(f"minimum_names is a whole number, at least 1, "
                              f"got {self.minimum_names!r}.")
 
+        if self.half_life is not None and (self.half_life != int(self.half_life)
+                                           or self.half_life < 1):
+            raise ValueError(f"half_life is a whole number of periods, at least 1, "
+                             f"got {self.half_life!r}.")
+
         object.__setattr__(self, "weeks", int(self.weeks))
         object.__setattr__(self, "minimum_names", int(self.minimum_names))
+
+        if self.half_life is not None:
+            object.__setattr__(self, "half_life", int(self.half_life))
+
         object.__setattr__(self, "country_field", self.country_field or None)
 
 
@@ -182,7 +197,8 @@ class RebalanceRiskModels:
         self.caps = caps
         chosen = self.settings
         self._global = GlobalModels(run, chosen.country_field, chosen.minimum_names,
-                                    chosen.sectors, chosen.currencies, chosen.weekly)
+                                    chosen.sectors, chosen.currencies, chosen.weekly,
+                                    half_life=chosen.half_life)
         self._models: dict[pd.Timestamp, RiskModel | FactorRiskModel] = {}
         self._uncovered: dict[pd.Timestamp, list[str]] = {}
         self._sorted: pd.DataFrame | None = None
@@ -305,7 +321,8 @@ class RebalanceRiskModels:
         assert self.exposures is not None
         loadings = self.exposures(day, covered).reindex(covered).fillna(0.0)
 
-        return fit_factor_model(panel, loadings, periods_per_year=self.run.periods_per_year)
+        return fit_factor_model(panel, loadings, periods_per_year=self.run.periods_per_year,
+                                half_life=self.settings.half_life)
 
     def _window(self,
                 day: pd.Timestamp) -> pd.DataFrame:

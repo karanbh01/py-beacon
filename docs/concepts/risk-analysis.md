@@ -321,6 +321,17 @@ section:
 | `sectors`, `currencies` | `True` | Whether the global model has sector and currency factors |
 | `weekly` | `True` | Whether the global model is fitted on weekly returns, or on `window` sessions of daily ones |
 | `weeks` | 104 | Weeks of returns before each rebalance, for the weekly model |
+| `half_life` | `None` | Periods over which a period's weight halves: sessions, or weeks for the weekly model; every period the same when `None` |
+
+By default every period in the window counts the same. A `half_life`
+weights recent returns more: a period's weight in the factor covariance and
+in each name's specific variance halves every `half_life` periods back from
+the latest (sessions for a model on daily returns, weeks for the weekly
+model). A shorter half-life follows a change in volatility sooner, at the cost
+of a noisier estimate, since fewer periods carry most of the weight. The
+window still bounds the returns used, so a half-life well beyond the window
+changes little. Without one the figures are those of earlier releases, and a
+run's kept expected risk is reused only for the same half-life.
 
 `RiskAnalytics` uses the defaults unless given `risk_model=`, and
 `result.analytics.portfolio.risk` uses the choices of the analysis the run

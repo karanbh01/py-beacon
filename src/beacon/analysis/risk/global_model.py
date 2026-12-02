@@ -57,6 +57,8 @@ class GlobalModels:
         currencies: Whether currencies are factors.
         weekly: Whether the model is fitted on weekly returns rather than
             daily.
+        half_life: The periods over which a period's weight in the model's
+            covariances halves; None weights every period the same.
     """
 
     def __init__(self,
@@ -65,13 +67,15 @@ class GlobalModels:
                  minimum_names: int,
                  sectors: bool,
                  currencies: bool,
-                 weekly: bool):
+                 weekly: bool,
+                 half_life: int | None = None):
         self.run = run
         self.country_field = country_field
         self.minimum_names = minimum_names
         self.sectors = sectors
         self.currencies = currencies
         self.weekly = weekly
+        self.half_life = half_life
         self._returns: pd.DataFrame | None = None
         self._rates: pd.DataFrame | None = None
 
@@ -147,7 +151,8 @@ class GlobalModels:
         currency_of, currency_returns = self._currencies(covered, window.index)
         weights = caps(day, covered) if caps is not None else None
         model = fit_global_model(window[covered], loadings, constrained, weights, currency_of,
-                                 currency_returns, periods_per_year=self.periods_per_year)
+                                 currency_returns, periods_per_year=self.periods_per_year,
+                                 half_life=self.half_life)
 
         return model, uncovered
 

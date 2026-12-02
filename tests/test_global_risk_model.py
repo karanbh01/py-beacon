@@ -335,4 +335,4 @@ class TestTheAnalysis:
 
         assert found == {"window": 252, "structure": "auto", "country_field": "COUNTRY_DOMICILE",
                          "minimum_names": 10, "sectors": True, "currencies": True,
-                         "weekly": True, "weeks": 104}
+                         "weekly": True, "weeks": 104, "half_life": None}

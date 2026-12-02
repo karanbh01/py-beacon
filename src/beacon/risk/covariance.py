@@ -67,6 +67,112 @@ def sample_covariance(returns: Matrix) -> Matrix:
     return _symmetrise(covariance)
 
 
+# BN-497: the one covariance estimator the models share. The factor risk
+# model fits F and D with it; the thematic model (BN-500, a half-life of 126
+# sessions by default) and the macro model (BN-501) will call it with their
+# own half-life settings.
+def half_life_weights(observations: int,
+                      half_life: float | None = None) -> Matrix:
+    """Each observation's weight, oldest first, adding up to 1.
+
+    Equal weights without a half-life. With one, an observation's weight is
+    proportional to ``0.5 ** (age / half_life)``, its age 0 for the most
+    recent: an observation *half_life* periods older counts half as much.
+
+    Args:
+        observations: The periods in the panel.
+        half_life: The periods over which a weight halves; None for equal
+            weights.
+
+    Returns:
+        Matrix: One weight per observation, oldest first.
+
+    Raises:
+        CalculationError: If *observations* is below 1 or *half_life* is not
+            a positive finite number.
+    """
+    if observations < 1:
+        raise CalculationError(
+            "CovarianceWeights",
+            f"at least 1 observation is required, got {observations}.")
+
+    if half_life is None:
+        return np.full(observations, 1.0 / observations)
+
+    if not np.isfinite(half_life) or half_life <= 0.0:
+        raise CalculationError(
+            "CovarianceWeights",
+            f"half_life must be a positive number of periods, got {half_life!r}.")
+
+    ages = np.arange(observations - 1, -1, -1, dtype=np.float64)
+    weights = 0.5 ** (ages / half_life)
+
+    return _as_matrix(weights / weights.sum())
+
+
+def weighted_covariance(panel: Matrix,
+                        half_life: float | None = None) -> Matrix:
+    """The covariance of a panel's columns, recent periods weighted more
+    when a half-life is given.
+
+    With weights ``w`` adding up to 1 (`half_life_weights`) and the weighted
+    mean ``m``, the estimate is ``Σ w (x - m)(x - m)ᵀ / (1 - Σ w²)``. The
+    divisor makes it unbiased, and with equal weights it is the sample
+    covariance over ``n - 1``, so without a half-life the figures are
+    exactly the sample covariance's.
+
+    Args:
+        panel: Periods × series array, oldest period first.
+        half_life: The periods over which a period's weight halves; None
+            weights every period the same.
+
+    Returns:
+        Matrix: Series × series covariance.
+
+    Raises:
+        CalculationError: If the panel is not 2-D, has fewer than two
+            periods, or *half_life* is not a positive finite number.
+    """
+    observations = _periods(panel)
+
+    if half_life is None:
+        return _as_matrix(np.atleast_2d(np.cov(panel, rowvar=False, ddof=1)))
+
+    weights = half_life_weights(observations, half_life)
+    deviations = panel - weights @ panel
+    covariance = (deviations * weights[:, None]).T @ deviations
+
+    return _symmetrise(covariance / (1.0 - float(weights @ weights)))
+
+
+def weighted_variance(panel: Matrix,
+                      half_life: float | None = None) -> Matrix:
+    """Each column's variance, weighted as `weighted_covariance` weights
+    it: the sample variance over ``n - 1`` without a half-life.
+
+    Args:
+        panel: Periods × series array, oldest period first.
+        half_life: The periods over which a period's weight halves; None
+            weights every period the same.
+
+    Returns:
+        Matrix: One variance per column.
+
+    Raises:
+        CalculationError: If the panel is not 2-D, has fewer than two
+            periods, or *half_life* is not a positive finite number.
+    """
+    observations = _periods(panel)
+
+    if half_life is None:
+        return _as_matrix(panel.var(axis=0, ddof=1))
+
+    weights = half_life_weights(observations, half_life)
+    deviations = panel - weights @ panel
+
+    return _as_matrix(weights @ deviations ** 2 / (1.0 - float(weights @ weights)))
+
+
 def scaled_identity_target(covariance: Matrix) -> Matrix:
     """Shrinkage target assuming equal variances and zero correlation.
 
@@ -364,6 +470,21 @@ def _validate_panel(returns: Matrix) -> tuple[int, int]:
             "returns contain NaN or infinite values; drop or fill them first.")
 
     return observations, assets
+
+
+def _periods(panel: Matrix) -> int:
+    """The periods in a panel weighted over, at least two of them."""
+    if panel.ndim != 2:
+        raise CalculationError(
+            "WeightedCovariance",
+            f"the panel must be 2-D, periods by series, got {panel.ndim} dimension(s).")
+
+    if panel.shape[0] < 2:
+        raise CalculationError(
+            "WeightedCovariance",
+            f"at least 2 periods are required, got {panel.shape[0]}.")
+
+    return int(panel.shape[0])
 
 
 def _symmetrise(matrix: Matrix) -> Matrix:

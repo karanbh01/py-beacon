@@ -51,6 +51,7 @@ import numpy as np
 import pandas as pd
 
 from ...exceptions import CalculationError
+from ..covariance import weighted_covariance, weighted_variance
 from .factor import MARKET_FACTOR, NEGLIGIBLE_SPREAD, FactorRiskModel, _explained_variance
 
 logger = logging.getLogger(__name__)
@@ -132,7 +133,8 @@ def fit_global_model(returns: pd.DataFrame,
                      caps: pd.Series | None = None,
                      currencies: pd.Series | None = None,
                      currency_returns: pd.DataFrame | None = None,
-                     periods_per_year: int = WEEKS_PER_YEAR) -> FactorRiskModel:
+                     periods_per_year: int = WEEKS_PER_YEAR,
+                     half_life: float | None = None) -> FactorRiskModel:
     """Fit a factor model with constrained group factors and observed
     currency factors.
 
@@ -151,6 +153,9 @@ def fit_global_model(returns: pd.DataFrame,
         currency_returns: Each currency's return against the base each
             period, one column per currency.
         periods_per_year: The periods in a year: 52 for weekly returns.
+        half_life: The periods over which a period's weight in the factor
+            covariance and the specific variances halves; None weights every
+            period the same.
 
     Returns:
         FactorRiskModel: Its exposures are the fitted factors' and then one
@@ -191,7 +196,10 @@ def fit_global_model(returns: pd.DataFrame,
     factor_returns = np.hstack([fitted, moves])
     residuals = base - factor_returns @ design.T
     columns = [*loadings.columns, *held.columns]
-    covariance = np.atleast_2d(np.cov(factor_returns, rowvar=False, ddof=1)) * periods_per_year
+    # BN-497: the same weights for the factor covariance and the specific
+    # variances.
+    covariance = weighted_covariance(factor_returns, half_life) * periods_per_year
+    specific = weighted_variance(residuals, half_life) * periods_per_year
     explained = _explained_variance(base, residuals)
 
     logger.info(f"Fitted a global model of {len(columns)} factors over {len(panel)} periods "
@@ -200,8 +208,7 @@ def fit_global_model(returns: pd.DataFrame,
     return FactorRiskModel(
         exposures=pd.DataFrame(design, index=names, columns=columns),
         factor_covariance=pd.DataFrame(covariance, index=columns, columns=columns),
-        specific_variance=pd.Series(residuals.var(axis=0, ddof=1) * periods_per_year,
-                                    index=names, name="specific_variance"),
+        specific_variance=pd.Series(specific, index=names, name="specific_variance"),
         factor_returns=pd.DataFrame(factor_returns, index=panel.index, columns=columns),
         r_squared=explained,
         periods_per_year=periods_per_year)

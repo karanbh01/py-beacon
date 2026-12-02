@@ -56,7 +56,13 @@ import numpy as np
 import pandas as pd
 
 from ...exceptions import CalculationError
-from ..covariance import PERIODS_PER_YEAR, Matrix, annualise
+from ..covariance import (
+    PERIODS_PER_YEAR,
+    Matrix,
+    annualise,
+    weighted_covariance,
+    weighted_variance,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -388,7 +394,8 @@ def _centre(values: Matrix,
 def fit_factor_model(returns: pd.DataFrame,
                      exposures: pd.DataFrame,
                      periods_per_year: int = PERIODS_PER_YEAR,
-                     include_market: bool = True) -> FactorRiskModel:
+                     include_market: bool = True,
+                     half_life: float | None = None) -> FactorRiskModel:
     """Fit a cross-sectional factor model to a returns panel.
 
     Each period's asset returns are regressed on the exposures, and the
@@ -408,6 +415,9 @@ def fit_factor_model(returns: pd.DataFrame,
             moves every asset together. Without it the named factors must
             explain the market's own return as well as the differences between
             assets, and their fitted returns come out contaminated by it.
+        half_life: The periods over which a period's weight in the factor
+            covariance and the specific variances halves; None weights every
+            period the same (`beacon.risk.covariance.weighted_covariance`).
 
     Returns:
         FactorRiskModel: The fitted model.
@@ -440,8 +450,9 @@ def fit_factor_model(returns: pd.DataFrame,
     fitted, *_ = np.linalg.lstsq(design, panel.T, rcond=None)
     residuals = panel.T - design @ fitted
 
-    factor_covariance = annualise(np.cov(fitted, ddof=1), periods_per_year)
-    specific = residuals.var(axis=1, ddof=1) * periods_per_year
+    # BN-497: the same weights for F and for each name's specific variance.
+    factor_covariance = annualise(weighted_covariance(fitted.T, half_life), periods_per_year)
+    specific = weighted_variance(residuals.T, half_life) * periods_per_year
 
     explained = _explained_variance(panel, residuals)
 

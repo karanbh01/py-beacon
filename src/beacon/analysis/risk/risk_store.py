@@ -133,7 +133,11 @@ def fingerprint(factors: list[Factor],
     if factor_key is None:
         return None
 
-    text = json.dumps({"version": VERSION, "factors": factor_key, "settings": asdict(settings)},
+    # BN-497: a half-life keys the model; without one the key is as it was,
+    # so what was kept before still matches.
+    chosen = {name: value for name, value in asdict(settings).items()
+              if not (name == "half_life" and value is None)}
+    text = json.dumps({"version": VERSION, "factors": factor_key, "settings": chosen},
                       sort_keys=True, default=str)
 
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
