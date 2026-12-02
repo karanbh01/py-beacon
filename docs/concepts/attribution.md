@@ -431,11 +431,15 @@ is at (`date`); the theme table's gives each theme's label by its code
 (`labels`) too.
 
 ```python
-attribution = result.analytics.portfolio.attribution
+by_beta = run.analytics.portfolio.attribution
 
-attribution.beta_attribution()                          # the fund's columns
-attribution.factor_beta_attribution(of="active")        # the active ones
-attribution.theme_beta_attribution(start="2024-01-01")  # over a window
+by_beta.beta_attribution()                    # the fund's columns
+by_beta.factor_beta_attribution(of="active")  # the active ones
+```
+
+<!-- not run: the sample dataset has no theme scores -->
+```python
+by_beta.theme_beta_attribution(start="2024-01-01")  # over a window
 ```
 
 **Measured, and exact.** A regression's coefficients are linear in what it

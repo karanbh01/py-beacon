@@ -210,13 +210,17 @@ class TestItsBetas:
     def test_kept_with_a_stored_run(self,
                                     analytics,
                                     tmp_path):
+        # The fixture is shared, so do the theme work here rather than rely
+        # on an earlier test having done it: under xdist the order varies.
+        theme_betas = analytics.instrument.profile(PURE).theme_betas
+
         assert analytics._context.keep_work(tmp_path)
 
         stored = analytics_of(folder=tmp_path)
 
         assert stored._context.theme_returns._returns is not None
         pd.testing.assert_frame_equal(stored.instrument.profile(PURE).theme_betas,
-                                      analytics.instrument.profile(PURE).theme_betas)
+                                      theme_betas)
 
 
 class TestUnavailable:

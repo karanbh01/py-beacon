@@ -296,6 +296,7 @@ name at 1.4, `k = 0.01 / (0.01 + 0.03) = 0.25`, so its beta is shrunk to
 `0.75 x 1.4 + 0.25 x 1.2 = 1.35`. Had its standard error been 0.3, `k`
 would be `0.09 / 0.12 = 0.75` and its beta 1.25.
 
+<!-- not run: regressors, returns and sectors stand for the reader's own -->
 ```python
 from beacon.analysis.risk.shrinkage import shrunk_betas
 
