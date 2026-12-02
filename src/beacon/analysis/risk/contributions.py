@@ -23,7 +23,11 @@ volatilities imply:
 weight at the close before times its return that day; whatever else moved the
 fund (cash, costs, futures) is ``other``. Each one's share of the fund's
 measured variance is the covariance of its contributions with the fund's
-returns over their variance, and the shares add up to 1 exactly.
+returns over their variance, and the shares add up to 1 exactly. Against a
+comparator the same is done on the active weights, the fund's less the
+comparator's, and the active returns, the fund's less the comparator's: each
+name's share of the measured active variance, a name only the comparator held
+among them, with ``other`` for the rest of the active return.
 """
 # BN-389. Agreed with Karan on 2026-10-27.
 from dataclasses import replace
@@ -231,20 +235,29 @@ class RiskOverTime:
         return found
 
     def measured(self,
-                 group: str | None = None) -> pd.DataFrame:
+                 group: str | None = None,
+                 against: str | None = None) -> pd.DataFrame:
         """Each name's (or, with *group*, each group's) share of the fund's
         measured variance over the run, with ``other`` for the rest of its
-        return, and its contribution to its measured volatility a year."""
-        contributions = self._daily_contributions()
+        return, and its contribution to its measured volatility a year.
 
-        if group is not None:
-            contributions = self._grouped(contributions, group)
+        *Against* a comparator, two more columns: ``tracking_share``, each
+        one's share of the measured active variance (its active weight at
+        the close before times its return, against the fund's return less
+        the comparator's), and ``tracking_error``, its contribution to the
+        measured tracking error a year. A name only the comparator held is
+        there too, with no share of the fund's own variance. A tracking error
+        below a millionth of the fund's volatility is rounding, and its
+        shares are given as 0."""
+        year = self.run.periods_per_year
+        fund = self._split_by(self._daily_contributions(), group)
+        table, volatility = _measured_shares(fund, year, ("share", "volatility"))
 
-        fund = self.run.returns.reindex(contributions.index).astype(float)
-        variance = float(fund.var())
-        shares = contributions.apply(lambda column: column.cov(fund)) / variance
-        volatility = float(np.sqrt(variance * self.run.periods_per_year))
-        table = pd.DataFrame({"share": shares, "volatility": shares * volatility})
+        if against is not None:
+            active = self._split_by(self._daily_contributions(against), group)
+            tracking, _ = _measured_shares(active, year, ("tracking_share", "tracking_error"),
+                                           floor=NEGLIGIBLE_ACTIVE * volatility)
+            table = table.join(tracking, how="outer").fillna(0.0)
 
         return table.sort_values("share", ascending=False)
 
@@ -292,22 +305,49 @@ class RiskOverTime:
 
         return rows.set_index("IDENTIFIER")[field].astype(str)
 
-    def _daily_contributions(self) -> pd.DataFrame:
-        """Each name's daily contribution to the fund's return, and the rest."""
-        weights = self.run.tables[FUND_WEIGHTS].sort_index().fillna(0.0)
-        weights.columns = weights.columns.astype(str)
+    def _split_by(self,
+                  contributions: pd.DataFrame,
+                  group: str | None) -> pd.DataFrame:
+        """*contributions*, added up by *group* when one is given."""
+        return contributions if group is None else self._grouped(contributions, group)
+
+    def _weight_table(self,
+                      of: str) -> pd.DataFrame:
+        """A portfolio's weights each day the run kept them, by name."""
+        table = self.run.tables.get(PORTFOLIOS[of])
+
+        if table is None or table.empty:
+            raise KeyError(f"The run kept no weights for its {of}.")
+
+        table = table.sort_index().fillna(0.0)
+        table.columns = table.columns.astype(str)
+
+        return table
+
+    def _daily_contributions(self,
+                             against: str | None = None) -> pd.DataFrame:
+        """Each name's daily contribution to the fund's return, and the rest;
+        *against* a comparator, its active weight's to the fund's return less
+        the comparator's."""
+        weights = self._weight_table("fund")
         returns = self.run.tables[NAME_RETURNS].sort_index()
         returns.columns = returns.columns.astype(str)
         # Only the days the fund has a return after its first, each with the
         # weights at the close before; every column then covers the same days,
         # which is what makes the shares add up.
-        fund = self.run.returns.iloc[1:].astype(float).dropna()
-        days = fund.index.intersection(returns.index)
+        total = self.run.returns.iloc[1:].astype(float).dropna()
+
+        # BN-494: the active weights and the active return.
+        if against is not None:
+            total = (total - forecast.portfolio_returns(self.run, against)).dropna()
+            weights = _less(weights, self._weight_table(against))
+
+        days = total.index.intersection(returns.index)
         before = weights.shift(1).reindex(days, method="ffill").fillna(0.0)
         names = [name for name in before.columns if name in returns.columns]
         found = (before[names] * returns.loc[days, names]).fillna(0.0)
         found = found.loc[:, (found != 0.0).any()]
-        found[OTHER] = fund.loc[days] - found.sum(axis=1)
+        found[OTHER] = total.loc[days] - found.sum(axis=1)
 
         return found
 
@@ -331,6 +371,31 @@ class RiskOverTime:
         grouped[OTHER] = contributions[OTHER].reindex(grouped.index)
 
         return grouped
+
+
+def _measured_shares(contributions: pd.DataFrame,
+                     periods_per_year: int,
+                     columns: tuple[str, str],
+                     floor: float = 0.0) -> tuple[pd.DataFrame, float]:
+    """Each column's share of the variance of the daily totals, and its
+    contribution to their volatility a year, which is returned too; shares
+    of 0 when that volatility is not above *floor*."""
+    total = contributions.sum(axis=1)
+    variance = float(total.var())
+    volatility = float(np.sqrt(variance * periods_per_year))
+    shares = (contributions.apply(lambda column: column.cov(total)) / variance
+              if volatility > floor else contributions.sum() * 0.0)
+
+    return pd.DataFrame({columns[0]: shares, columns[1]: shares * volatility}), volatility
+
+
+def _less(ours: pd.DataFrame,
+          theirs: pd.DataFrame) -> pd.DataFrame:
+    """*ours* weights less *theirs*, each carried forward over the days only
+    the other has."""
+    days = ours.index.union(theirs.index)
+
+    return ours.reindex(days).ffill().sub(theirs.reindex(days).ffill(), fill_value=0.0)
 
 
 def _volatility(weights: pd.Series,

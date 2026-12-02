@@ -84,7 +84,10 @@ COLUMNS: dict[str, tuple[Column, ...]] = {
                            Column("contribution", "Contribution", FRACTION),
                            Column("share", "Share of risk", FRACTION)),
     "measured_contributions": (Column("share", "Share of risk", FRACTION),
-                               Column("volatility", "Volatility", FRACTION)),
+                               Column("volatility", "Volatility", FRACTION),
+                               Column("tracking_share", "Share of tracking risk", FRACTION),
+                               Column("tracking_error", "Contribution to tracking error",
+                                      FRACTION)),
     "herfindahl": WEIGHT_FIGURES,
     "top_weights": TOP_WEIGHTS,
     "concentration_curve": (

@@ -17,6 +17,7 @@ import pandas as pd
 from ....exceptions import CalculationError
 from ...data import BENCHMARK, INDEX
 from ...performance.crises import NAMED_CRISES
+from ...risk.contributions import PORTFOLIOS
 from ...risk.var import ACTIVE
 from ..context import FUND, Context
 from ..options import NAMED
@@ -150,6 +151,17 @@ def _contributions(context: Context) -> Summarised:
                       {"date": day})
 
 
+def _measured(context: Context) -> pd.DataFrame:
+    # BN-494: split against the tracked comparator too, when the run kept its
+    # weights.
+    over_time = context.risk_over_time
+    tracked = context.tracked
+    kept = tracked is not None and not context.run.tables.get(PORTFOLIOS[tracked],
+                                                              pd.DataFrame()).empty
+
+    return over_time.measured(against=tracked if kept else None)
+
+
 def _by_weight(columns: list[str],
                optional: bool = False) -> Callable[[Context], pd.DataFrame]:
     def compute(context: Context) -> pd.DataFrame:
@@ -258,8 +270,9 @@ def statistics() -> list[StatisticSpec]:
              "marginal contribution, contribution and share of expected risk at the last "
              "rebalance.", _contributions, settings=MODEL),
         stat("measured_contributions", "Measured contributions", CONTRIBUTIONS, TABLE,
-             "Each name's share of the fund's measured variance over the run.",
-             lambda context: context.risk_over_time.measured()),
+             "Each name's share of the fund's measured variance over the run, and of its "
+             "measured active variance against the tracked comparator.", _measured,
+             settings=("window.tracked",)),
         stat("diversification_ratio", "Diversification ratio", CONTRIBUTIONS, TABLE,
              "The weighted sum of names' volatilities over the portfolio's, at each rebalance.",
              _expected(["diversification_ratio"]), unit="ratio", settings=MODEL),

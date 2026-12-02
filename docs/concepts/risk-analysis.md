@@ -341,6 +341,7 @@ over_time.expected(day)         # the same figures for one rebalance
 over_time.contributions(day)    # by name
 over_time.group_contributions(day, "SECTOR")
 over_time.measured()            # over the run, from its returns
+over_time.measured(against="index")   # and the measured tracking error
 ```
 
 `expected(date, of="fund", against="index")` holds the portfolio at its
@@ -397,6 +398,18 @@ with the fund's return over that variance, and the shares add up to 1
 exactly; `volatility` is the share times the fund's measured annualised
 volatility. Set it beside the expected contributions to see whether the
 names that were expected to carry the risk did.
+
+`measured(group=None, against=None)` with `against` a comparator, such as
+`"index"`, splits the measured tracking error the same way. Each name's daily
+active contribution is its active weight at the previous close (the fund's
+less the comparator's) times its return that day, so a name only the
+comparator held is there too, with a negative active weight; `other` is the
+rest of the active return, the fund's return less the comparator's. Its
+`tracking_share` is the covariance of its active contributions with the
+active return over the active variance, and the shares add up to 1 exactly;
+`tracking_error` is the share times the measured annualised tracking error.
+The `measured_contributions` statistic adds these two columns against the
+tracked comparator when the run kept its weights.
 
 ## Concentration
 

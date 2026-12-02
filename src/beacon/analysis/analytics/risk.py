@@ -333,7 +333,11 @@ class RiskCategory(Category):
                                start: Day = None,
                                end: Day = None) -> Any:
         """Each name's share of the fund's measured variance over the
-        run."""
+        run, and its contribution to the fund's measured volatility a year.
+
+        Against the tracked comparator, each name's share of the measured
+        active variance too, a name only the comparator held among them,
+        and its contribution to the measured tracking error a year."""
         return self._get("measured_contributions", start=start, end=end)
 
     def diversification_ratio(self,
