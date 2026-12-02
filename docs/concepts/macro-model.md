@@ -134,6 +134,32 @@ factor's label (`labels`). The fund's betas are never shrunk. It needs 20
 weeks of fund and factor returns, and does not roll: its rolling windows
 would be in weeks, where every other rolling figure's are in days.
 
+## The portfolios' macro exposures
+
+A name has no macro characteristic to score it on, as it has a theme score
+or a style z-score, so the macro model's exposures are built from its betas.
+The `macro_exposures` statistic gives each portfolio's at each rebalance:
+its weights at that day's close times each name's macro betas, shrunk as
+its profile's are (its own with shrinkage off). These are the exposures the
+[risk forecast](#risk-forecast) splits the variance with, `x = Bᵀ w`.
+
+It has a row for each rebalance with the `weeks` weeks to it, the rebalances
+`macro_risk` has, and a column for the fund, the index, the benchmark and
+the active exposure of the market and each factor: `fund/market`,
+`fund/oil`, `index/oil`, `benchmark/oil`, `active/oil` and so on. The active
+exposures are the fund's less the tracked comparator's, there only when the
+run kept its weights; the benchmark's are blank for a run without one. Its
+summary gives each factor's label (`labels`). A name without returns over
+every week of the window counts 0, as it does in the risk forecast;
+`macro_risk`'s `covered_weight` gives the share of the weight covered.
+
+It differs from `macro_betas`, which is measured on the fund's own returns
+over the whole run. The exposures are a forecast from the portfolio held at
+each rebalance, so they move as soon as the holdings do: a fund that held
+energy names in its first year and sold them since shows its oil exposure
+fall at the rebalance it sold them, where its measured oil beta averages
+the years with and without them.
+
 ## Where the fund's macro betas came from
 
 `macro_beta_attribution` splits the fund's macro betas by name and group,
@@ -272,6 +298,7 @@ options = AnalysisOptions(macro=MacroSettings(
 result = backtest.run(definition, analysis=AnalysisRequest(options=options))
 
 result.analytics.portfolio.risk.macro_betas()
+result.analytics.portfolio.risk.macro_exposures(of="index")
 result.analytics.portfolio.attribution.macro_beta_attribution(of="active")
 result.analytics.instrument.profile("AAPL").macro_betas
 ```

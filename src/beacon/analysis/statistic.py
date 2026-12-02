@@ -153,6 +153,7 @@ class Statistic(StrEnum):
     # Factors
     FACTOR_EXPOSURES = "factor_exposures"
     THEME_EXPOSURES = "theme_exposures"
+    MACRO_EXPOSURES = "macro_exposures"
     FACTOR_RETURNS = "factor_returns"
     FACTOR_BETAS = "factor_betas"
     THEME_BETAS = "theme_betas"

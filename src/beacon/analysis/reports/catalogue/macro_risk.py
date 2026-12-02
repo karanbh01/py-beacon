@@ -4,26 +4,36 @@ The macro model's risk statistics: its expected risk at each rebalance,
 split into the market, the macro factors and specific; each name's and each
 factor's contribution to it at the last rebalance; the factors'
 correlations with the effective number of macro bets; and the forecast
-check and bias statistic (`beacon.analysis.risk.macro_risk`).
+check and bias statistic (`beacon.analysis.risk.macro_risk`). And each
+portfolio's exposures at each rebalance, which the risk statistics give
+beside the factor and theme exposures.
 
 A forecast of its own, beside the factor risk model's and the thematic
 model's, which it does not add up with. Unavailable as the macro statistics
 are: without the data store, when the data has none of the factors' series,
 or when no rebalance has the window's weeks to it.
 """
-# BN-501.
+# BN-501; BN-502 the exposures.
 from collections.abc import Callable
 
+import numpy as np
+import pandas as pd
+
+from ...data import BENCHMARK, INDEX
+from ...performance.portfolio import FUND
 from ...risk.macro_risk import MacroRisk
 from ..context import Context
-from ..statistics import FIGURES, TABLE, StatisticSpec
-from .macro import macro_of
-from .model_risk import ModelRisk
+from ..statistics import FIGURES, RUN_PREDATES, TABLE, StatisticSpec, Summarised, Unavailable
+from .build import ACTIVE, frame
+from .macro import NAME_SETTINGS, macro_of
+from .model_risk import ModelRisk, against
 
 MACRO_RISK = "macro_risk"
 
 SETTINGS = ("macro.factors", "macro.weeks", "macro.half_life", "betas.shrinkage",
             "exposures.sector_field", "window.tracked")
+# The exposures read the names' betas alone, never the half-life.
+EXPOSURE_SETTINGS = (*NAME_SETTINGS, "window.tracked")
 
 
 def macro(context: Context) -> MacroRisk:
@@ -37,6 +47,51 @@ def macro(context: Context) -> MacroRisk:
 def _labels(context: Context) -> dict[str, str]:
     """The market's and each macro factor's label, by name."""
     return context.macro_returns.labels
+
+
+def exposures(context: Context) -> Summarised:
+    """Each portfolio's exposure to the market and each macro factor at each
+    rebalance with the model's window of weeks to it, ``<portfolio>/<x>``:
+    its weights at the close times its names' macro betas, the fund's, the
+    index's and the benchmark's, blank for one the run kept no weights for,
+    and against the tracked comparator, when its weights were kept, the
+    active ones; its summary gives each factor's label by name
+    (``labels``)."""
+    # BN-502: built from betas, a name having no macro characteristic to
+    # score it on, as the factor and theme exposures are from scores.
+    found = macro(context)
+    dates = MACRO.dates(found)
+    parts = {portfolio: _exposures_of(found, dates, portfolio)
+             for portfolio in (FUND, INDEX, BENCHMARK)}
+    fund = parts[FUND]
+
+    if fund is None:
+        raise Unavailable(RUN_PREDATES)
+
+    chosen = against(context)
+
+    if chosen is not None:
+        parts[ACTIVE] = _exposures_of(found, dates, FUND, chosen)
+
+    blank = pd.DataFrame(np.nan, index=fund.index, columns=fund.columns)
+    table = pd.concat({portfolio: blank if part is None else part
+                       for portfolio, part in parts.items()}, axis=1)
+
+    return Summarised(frame(table), {"labels": _labels(context)})
+
+
+def _exposures_of(found: MacroRisk,
+                  dates: list[pd.Timestamp],
+                  of: str,
+                  against: str | None = None) -> pd.DataFrame | None:
+    """A portfolio's exposures at each of *dates*, or None when the run kept
+    no weights for it."""
+    try:
+        rows = {day: found.exposures(day, of, against) for day in dates}
+    except KeyError:
+        return None
+
+    return pd.DataFrame.from_dict(rows, orient="index")
 
 
 MACRO = ModelRisk(macro, _labels, MACRO_RISK,
@@ -71,4 +126,4 @@ def statistics(stat: Callable[..., StatisticSpec]) -> list[StatisticSpec]:
     ]
 
 
-__all__ = ["MACRO", "SETTINGS", "macro", "statistics"]
+__all__ = ["EXPOSURE_SETTINGS", "MACRO", "SETTINGS", "exposures", "macro", "statistics"]

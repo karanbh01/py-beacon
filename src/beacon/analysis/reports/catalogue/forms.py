@@ -70,7 +70,7 @@ TRAILING_WINDOWS = _ids("""
 # Tables with a row each day or rebalance.
 THROUGH_TIME = _ids("""
     holdings_count group_weights characteristics aum flow_costs income_yields factor_exposures
-    theme_exposures drawdown forecast_check
+    theme_exposures macro_exposures drawdown forecast_check
     factor_returns expected_risk thematic_risk theme_correlation thematic_forecast_check
     macro_risk macro_correlation macro_forecast_check diversification_ratio
     average_correlation herfindahl
@@ -86,7 +86,7 @@ AGAINST_TRACKED = _ids("""
 # Tables with a column for each portfolio, or each portfolio's fields: dated
 # ones, and the beta attribution's (BN-495), a row a name.
 BY_BOOK_TABLES = _ids("holdings_count characteristics factor_exposures theme_exposures "
-                      "drawdown beta_attribution factor_beta_attribution "
+                      "macro_exposures drawdown beta_attribution factor_beta_attribution "
                       "theme_beta_attribution macro_beta_attribution")
 
 # Figures given for the fund alone, never its index or benchmark.

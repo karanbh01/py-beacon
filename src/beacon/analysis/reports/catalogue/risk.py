@@ -226,6 +226,12 @@ def statistics() -> list[StatisticSpec]:
              "weighted average score on each theme at each rebalance, the fund's, the "
              "index's and the benchmark's, and the fund's less the index's.",
              themes.exposures, unit="fraction", settings=("theme.themes",)),
+        # BN-502: the forecast beside macro_betas' measured betas.
+        stat("macro_exposures", "Macro exposures", FACTORS, TABLE, "Each portfolio's "
+             "exposure to the market and the macro factors at each rebalance, its weights "
+             "times its names' macro betas: the fund's, the index's and the benchmark's, and "
+             "the active exposures.", macro_risk.exposures, unit="ratio",
+             settings=macro_risk.EXPOSURE_SETTINGS),
         stat("factor_returns", "Factor returns", FACTORS, TABLE, "Each day's return to each "
              "factor from a cap-weighted cross-sectional regression.",
              lambda context: context.factor_analytics.factor_returns(), unit="fraction"),

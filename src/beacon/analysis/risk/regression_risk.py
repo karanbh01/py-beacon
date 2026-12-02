@@ -183,6 +183,25 @@ class RegressionRisk(ABC):
 
         return found
 
+    def exposures(self,
+                  date: str | pd.Timestamp,
+                  of: str = "fund",
+                  against: str | None = None) -> pd.Series:
+        """The portfolio's exposure to the market and each factor at the
+        rebalance on *date*, ``x = B' w``: its weights at that day's close
+        times its names' betas, a name the model does not cover counting 0;
+        *against* a comparator, its active weights'.
+
+        Raises:
+            KeyError: If the run kept no weights for the portfolio or the
+                comparator.
+        """
+        # BN-502: the exposures `expected` splits the variance with.
+        day = pd.Timestamp(date)
+        model = self.model(day)
+
+        return model.exposures(self._vector(model, day, of, against))
+
     def summary(self,
                 of: str = "fund",
                 against: str | None = None) -> pd.DataFrame:

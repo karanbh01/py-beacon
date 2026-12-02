@@ -205,7 +205,9 @@ theme's code as a factor's columns are by its name, as fractions; its summary
 gives each theme's label by its code (`labels`). The benchmark's are blank
 for a run without one.
 `factor_exposures` likewise gives the index's and the benchmark's exposures
-beside the fund's and the active ones.
+beside the fund's and the active ones, and so does `macro_exposures`, the
+[macro model's](macro-model.md#the-portfolios-macro-exposures), from each
+name's macro betas.
 
 **A name's theme betas.** A name's profile gives its scores at each
 rebalance (`theme_exposures`) and its betas to the themes

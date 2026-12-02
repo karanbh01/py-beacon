@@ -31,9 +31,9 @@ class RiskCategory(ModelRiskMethods):
                   "return_histogram", "return_distribution", "bootstrap_ranges",
                   "value_at_risk", "expected_shortfall", "stress_windows",
                   "portfolio_risk_return", "efficient_frontier",
-                  "factor_exposures", "theme_exposures", "factor_returns", "factor_betas",
-                  "theme_betas", "macro_betas", "expected_risk", "forecast_check",
-                  "bias_test",
+                  "factor_exposures", "theme_exposures", "macro_exposures",
+                  "factor_returns", "factor_betas", "theme_betas", "macro_betas",
+                  "expected_risk", "forecast_check", "bias_test",
                   "risk_contributions",
                   "measured_contributions",
                   "diversification_ratio", "average_correlation",
@@ -270,6 +270,15 @@ class RiskCategory(ModelRiskMethods):
         rebalance, the fund's, the index's and the benchmark's, and the
         fund's less the index's."""
         return self._get("theme_exposures", of=of, as_of=as_of)
+
+    def macro_exposures(self,
+                        *,
+                        of: str = FUND,
+                        as_of: Day = None) -> Any:
+        """Each portfolio's exposure to the market and the macro factors at
+        each rebalance, its weights times its names' macro betas: the
+        fund's, the index's and the benchmark's, and the active ones."""
+        return self._get("macro_exposures", of=of, as_of=as_of)
 
     def factor_returns(self,
                        *,
