@@ -280,6 +280,15 @@
         "light": "new",
         "dark": "new"
       }
+    },
+    "canvas-sunken": {
+      "description": "The canvas a step darker, for a band the panes rise out of: the bar of presets opened as tabs, whose open tab is the canvas itself (Karan, 2026-11-30).",
+      "light": "#f5dfc4",
+      "dark": "#1b1b1b",
+      "source": {
+        "light": "new",
+        "dark": "new"
+      }
     }
   },
   "raw": {
