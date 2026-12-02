@@ -302,7 +302,9 @@ dataset) and a label, by default `ai` (AI), `clean_energy` (Clean energy),
 `space` (Space) and `biotechnology` (Biotechnology), the cuts
 (`mixed_from`, 0.15, and `thematic_from`, 0.5) and the names each theme's
 daily return is measured on (`basket`: the index's names, `index`, by
-default, or every name with a score, `scored`). A theme can be given as its
+default, or every name with a score, `scored`), and the half-life of the
+thematic model's risk forecast (`half_life`, 126 sessions by default; see
+[risk analysis](risk-analysis.md#the-thematic-models-risk-forecast)). A theme can be given as its
 code alone, a `[code, label]` pair or `{"code": ..., "label": ...}`. The
 theme box reads the style section's size bands, and the style and theme box
 its growth measure too.

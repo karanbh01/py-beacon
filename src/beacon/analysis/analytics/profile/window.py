@@ -3,7 +3,8 @@
 window's days, the run's rebalances, each portfolio's weights, the name's
 returns, the risk model's work and what its betas are shrunk toward."""
 # BN-491: moved out of the profile's own module, unchanged, to keep it to
-# size as its parts grow.
+# size as its parts grow. BN-500: sectors_by_rebalance moved beside the
+# shrinkage, which the thematic model reads too; still importable from here.
 from typing import Any
 
 import pandas as pd
@@ -12,7 +13,7 @@ from ....exceptions import CalculationError
 from ...panels import NAME_RETURNS, REFERENCE
 from ...reports.statistics import TOO_SHORT, Unavailable
 from ...risk.liquidity import PORTFOLIOS
-from ...risk.shrinkage import SectorTargets
+from ...risk.shrinkage import SectorTargets, sectors_by_rebalance
 
 
 class RunWindow:
@@ -107,14 +108,3 @@ class RunWindow:
         found: SectorTargets = context.kept(("name_betas", model, window, field), build)
 
         return found
-
-
-def sectors_by_rebalance(reference: pd.DataFrame | None,
-                         field: str) -> dict[pd.Timestamp, pd.Series]:
-    """Each name's *field* at each rebalance of the run's reference
-    snapshots, by date; none where the run kept no such field."""
-    if reference is None or reference.empty or field not in reference.columns:
-        return {}
-
-    return {pd.Timestamp(day): rows.set_index("IDENTIFIER")[field].dropna().rename(index=str)
-            for day, rows in reference.groupby(level=0)}

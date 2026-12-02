@@ -40,6 +40,7 @@ from ..risk.concentration import ConcentrationAnalytics
 from ..risk.contributions import RiskOverTime
 from ..risk.factors import FactorAnalytics
 from ..risk.liquidity import LiquidityAnalytics
+from ..risk.thematic_risk import ThematicRisk
 from ..risk.theme_returns import ThemeReturns
 from ..risk.var import RiskOfLoss
 from .options import BENCHMARK, INDEX, NAMED, OPTIMISED, AnalysisOptions
@@ -307,6 +308,21 @@ class Context:
             return False
 
         return theme_store.keep(themes, folder)
+
+    @cached_property
+    def thematic_risk(self) -> ThematicRisk:
+        """The run's expected risk from the thematic model, on its theme
+        returns over the rolling window before each rebalance, the window a
+        name's theme betas are fitted over."""
+        # BN-500: its models are estimated when first asked for and kept
+        # here, as the factor model's are; not kept with a stored run, as
+        # no name's profile reads them.
+        options = self.options
+
+        return ThematicRisk(self.theme_returns, window=options.rolling.window,
+                            half_life=options.theme.half_life,
+                            shrinkage=options.betas.shrinkage,
+                            sector_field=options.exposures.sector_field)
 
     @cached_property
     def loss(self) -> RiskOfLoss:

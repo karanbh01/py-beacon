@@ -470,6 +470,11 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
                             choices=BASKETS,
                             choice_labels={INDEX_BASKET: "The index's names",
                                            SCORED_BASKET: "Every name with a score"}),
+        # BN-500.
+        "half_life": Described("Half-life", "The days over which a day's weight in the "
+                               "thematic model's risk forecast halves, so recent returns count "
+                               "more; every day in its window counts the same when empty.",
+                               unit="days", suggestions=(63, 126, 252), minimum=1),
     }),
     "risk_rating": ("Risk rating", {
         "volatility_bounds": Described("Volatility bounds", "The annualised volatility each "

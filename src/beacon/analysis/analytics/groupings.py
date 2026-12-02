@@ -10,6 +10,7 @@ calendar periods every window statistic takes:
     attribution.brinson(by="month")            # the effects each month, linked within it
     risk.herfindahl(by="year")                 # each year's mean daily figures
     risk.risk_contributions(by="sector")       # added up by sector at the last rebalance
+    risk.thematic_risk_contributions(by="sector")
     performance.total_return(by="month", grid=True)   # years by months
 
 What ``by`` takes for each is the catalogue's (`GROUPINGS`).
@@ -21,6 +22,7 @@ from typing import Any
 import pandas as pd
 
 from ..performance.tables import DIFFERENCE
+from ..reports.catalogue import thematic
 from ..reports.catalogue.forms import BY, FIELD, GROUPINGS, OF
 from ..reports.catalogue.portfolio import banded
 from ..reports.context import FUND, Context
@@ -151,6 +153,7 @@ CALCULATIONS: dict[str, Callable[[Context, str], Any]] = {
     "brinson": _brinson,
     "herfindahl": _herfindahl,
     "risk_contributions": _risk_contributions,
+    "thematic_risk_contributions": thematic.group_contributions,
     "cash_band": _cash_band,
 }
 

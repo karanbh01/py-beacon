@@ -348,7 +348,12 @@
     "herfindahl",
     "absorption_ratio",
     "concentration_by_outcome",
-    "drift"
+    "drift",
+    "thematic_risk",
+    "thematic_risk_contributions",
+    "theme_correlation",
+    "thematic_forecast_check",
+    "thematic_bias_test"
    ],
    "views": {
     "volatility": "both",
@@ -377,6 +382,11 @@
     "factor_returns",
     "factor_betas",
     "theme_betas",
+    "thematic_risk",
+    "thematic_risk_contributions",
+    "theme_correlation",
+    "thematic_forecast_check",
+    "thematic_bias_test",
     "value_at_risk",
     "expected_shortfall",
     "stress_windows",

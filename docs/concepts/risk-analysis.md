@@ -232,6 +232,116 @@ the market's and each theme's beta over the 126 days to it. It is
 unavailable, as the theme exposures are, when the run has no theme scores,
 as with the sample dataset, and without the data store.
 
+### The thematic model's risk forecast
+
+The thematic model forecasts risk on its own, beside the factor risk
+model's [expected risk](#expected-risk-over-time). The two are two views of
+the same portfolio from different factors: their figures do not add up, and
+neither is a part of the other. Read the factor model's for the styles,
+countries and sectors, and this one for the market and the themes.
+
+**Estimation.** At each rebalance, over the sessions of theme returns before
+it, never including it:
+
+- `F` is the covariance of the daily market and theme returns, annualised.
+- `B` holds each name's betas to them: its daily returns regressed on the
+  market's and every theme's with an intercept over the same sessions, shrunk
+  toward its sector's as the next section describes (its peers the factor
+  model's universe that day), or its own when the `betas` options turn
+  shrinkage off.
+- `D` is each name's specific variance: the variance of its daily return less
+  its betas times the market's and the themes' returns, annualised. Its
+  intercept changes nothing, since a variance is taken about the mean.
+
+The window is the rolling options' `window` (252 days unless set), the one a
+name's theme betas are fitted over, so the forecast and the profile's betas
+agree. A rebalance with fewer sessions of theme returns before it has no
+forecast. The names are every name a portfolio (the fund, the index, the
+optimised index or the benchmark) held at the rebalance's close whose returns
+cover every session of the window; the others are left out, and
+`covered_weight` gives the share of the fund's weight the model covers. The
+portfolio is held at its weights at that close.
+
+**Half-life.** `F` and `D` come from the estimator the risk models share,
+recent sessions weighted more: a session's weight halves every `half_life`
+sessions back from the rebalance. The `theme` options' `half_life` sets it,
+126 sessions by default, unlike the factor risk model's, which is unset by
+default; set it empty (`None`) to weight every session in the window the
+same, which gives the sample covariance over `n - 1` exactly.
+
+**The split.** A portfolio's thematic exposures are `x = Bᵀ w`, and its
+variance is `xᵀ F x + wᵀ D w`. The factor part splits exactly by factor:
+the market's part is `x_m (F x)_m` and each theme's `x_k (F x)_k`, and they
+add up to `xᵀ F x`. A part can be negative, when a factor hedges the others.
+Each part divided by the volatility is its contribution to it, so the
+market's, the themes' and the specific contributions add up to the
+volatility. These are contributions, in the volatility's units, not the
+square roots of the parts that `expected_risk` gives as `factor_volatility`.
+
+The `thematic_risk` statistic has a row a rebalance:
+
+| Column | Meaning |
+| --- | --- |
+| `volatility` | Expected annualised volatility from the thematic model |
+| `market`, `themes`, `specific` | Their contributions, adding up to `volatility` |
+| `theme_share` | The themes' part's share of the variance |
+| `theme/<code>` | Each theme's contribution, adding up to `themes` |
+| `tracking_error`, `tracking_market`, `tracking_themes`, `tracking_specific`, `tracking_theme/<code>` | The same on the active weights against the tracked comparator, when the run kept its weights |
+| `covered_weight` | The share of the fund's weight in names the model covers |
+
+**Contributions.** `thematic_risk_contributions` splits the thematic
+volatility by name at the last rebalance, as `risk_contributions` splits the
+factor model's: each name's `weight`, `marginal` (`(S w)_i / σ`),
+`contribution` (adding up to the volatility) and `share` (adding up to 1),
+on the active weights against the tracked comparator when there is one.
+`by="sector"`, or any grouping field the run kept, adds them up by group. Its
+summary gives the rebalance (`date`), the comparator (`against`), the
+volatility or tracking error, and for the market and each theme its exposure,
+contribution and share (`factors/<code>/contribution` and so on), with the
+specific part's (`specific`), so the factors and the names each add up to
+the same figure.
+
+**Correlation and effective bets.** `theme_correlation` has a row a
+rebalance: each pair of themes' correlation from `F` (`<code>/<code>`, 0 for
+a theme that never moved), and the effective number of independent theme
+bets of the fund's theme exposures (`effective_bets`) and, with a tracked
+comparator, of its active ones (`active_effective_bets`). The effective
+number of bets is Meucci's: the theme exposures are turned into exposures
+`y = Eᵀ x` to the principal portfolios of the themes' covariance (its
+eigenvectors `E`, with variances `λ`), each principal portfolio's share of
+the theme variance is `p_k = λ_k y_k² / Σ λ_j y_j²`, and the number is
+`exp(-Σ p_k log p_k)`. It is 1 when the theme risk is all one bet, and `n`
+when it is spread evenly over `n` uncorrelated themes; blank with no theme
+exposure.
+
+**Forecast check and bias.** `thematic_forecast_check` and
+`thematic_bias_test` check the thematic forecasts against what followed, as
+`forecast_check` and `bias_test` check the factor model's (see
+[expected risk over time](#expected-risk-over-time)): the same columns and
+figures, from the thematic model's expected volatility and, against the
+tracked comparator, its expected tracking error.
+
+The five are unavailable as the theme statistics are: for a run kept before
+its themes were, whose data had no scores for the themes, without the data
+store, or when no rebalance has the window's sessions of theme returns
+before it.
+Each rebalance's model is estimated once, the first time it is asked for;
+it is not kept with a stored run, since no name's profile reads it.
+
+<!-- not run: the sample dataset scores no name on a theme -->
+```python
+from beacon.analysis.risk.thematic_risk import ThematicRisk
+
+thematic = ThematicRisk(themes, window=252)     # half_life=126 by default
+thematic.summary(against="index")               # a row a rebalance
+day = thematic.dates()[-1]
+thematic.contributions(day)                     # by name
+thematic.factor_contributions(day)              # the market, each theme, specific
+thematic.correlations()                         # the themes' correlations and bets
+thematic.forecast_check(against="index")        # beside what followed
+thematic.bias_statistics(against="index")
+```
+
 ## A name's betas, shrunk toward its sector's
 
 A name's betas from a regression on its own returns are noisy: over a

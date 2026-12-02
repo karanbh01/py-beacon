@@ -36,7 +36,9 @@ PLACED = {
         factor_returns factor_betas theme_betas expected_risk forecast_check bias_test
         risk_contributions
         measured_contributions
-        diversification_ratio average_correlation concentration_by_risk absorption_ratio
+        diversification_ratio average_correlation thematic_risk thematic_risk_contributions
+        theme_correlation thematic_forecast_check thematic_bias_test concentration_by_risk
+        absorption_ratio
         herfindahl top_weights concentration_curve crisis_concentration gini_and_entropy
         concentration_by_outcome
         drift days_to_sell""",

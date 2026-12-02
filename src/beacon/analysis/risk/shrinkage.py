@@ -228,13 +228,15 @@ class SectorTargets:
         sectors, names, keys = self._grouped(day)
         sector = sectors.get(name)
 
+        # BN-500: the peers are listed only when a target is first worked
+        # out; listed for every name, they took most of the time at 6,000.
         if sector is not None:
-            found = self._target(day, sector, list(names[keys == sector]))
+            found = self._target(day, sector, lambda: list(names[keys == sector]))
 
             if found is not None and found.peers >= FEWEST_PEERS:
                 return found
 
-        return self._target(day, None, list(names))
+        return self._target(day, None, lambda: list(names))
 
     def _grouped(self,
                  day: pd.Timestamp) -> tuple[pd.Series, np.ndarray, np.ndarray]:
@@ -253,11 +255,11 @@ class SectorTargets:
     def _target(self,
                 day: pd.Timestamp,
                 sector: str | None,
-                names: list[str]) -> Target | None:
+                names: Callable[[], list[str]]) -> Target | None:
         key = (day, sector)
 
         if key not in self._targets:
-            self._targets[key] = target_of(self._fitted(day, sector, names), sector)
+            self._targets[key] = target_of(self._fitted(day, sector, names()), sector)
 
         return self._targets[key]
 
@@ -283,12 +285,13 @@ class SectorTargets:
 def shrunk_betas(regressors: pd.DataFrame,
                  returns: pd.DataFrame,
                  sectors: pd.Series,
-                 window: int) -> ShrunkBetas:
+                 window: int,
+                 peers: Sequence[str] | None = None) -> ShrunkBetas:
     """Every name of *returns* (days by names) regressed with an intercept on
     *regressors* over the last *window* days to their last, as `fitted`
     fits them, and its betas shrunk toward its sector's by *sectors* (a
-    name's sector, by name), its peers every other name of *returns*. A
-    name without the window's days is left out.
+    name's sector, by name), its peers every other name of *returns*, or
+    those of them in *peers*. A name without the window's days is left out.
 
     Raises:
         ValueError: If the regressors have no day with every value.
@@ -297,8 +300,10 @@ def shrunk_betas(regressors: pd.DataFrame,
         raise ValueError("The regressors have no day with every value.")
 
     day = regressors.dropna().index[-1]
-    targets = SectorTargets(regressors, returns, lambda _: list(returns.columns), {day: sectors},
-                            window)
+    # BN-500: the thematic model's peers are the universe's names, as a
+    # profile's are, though it fits every name held.
+    drawn = [str(name) for name in (returns.columns if peers is None else peers)]
+    targets = SectorTargets(regressors, returns, lambda _: drawn, {day: sectors}, window)
     fits = fitted(regressors, returns, window)
     # Every name's fits are those its sector's peers are read from.
     targets._fits[(day, None)] = fits
@@ -317,6 +322,17 @@ def shrunk_betas(regressors: pd.DataFrame,
                        shrunk=shrunk)
 
 
+def sectors_by_rebalance(reference: pd.DataFrame | None,
+                         field: str) -> dict[pd.Timestamp, pd.Series]:
+    """Each name's *field* at each rebalance of the run's reference
+    snapshots, by date; none where the run kept no such field."""
+    if reference is None or reference.empty or field not in reference.columns:
+        return {}
+
+    return {pd.Timestamp(day): rows.set_index("IDENTIFIER")[field].dropna().rename(index=str)
+            for day, rows in reference.groupby(level=0)}
+
+
 def _named(sectors: pd.Series | None) -> pd.Series:
     """*sectors* as text by name, those with none left out."""
     if sectors is None:
@@ -329,4 +345,4 @@ def _named(sectors: pd.Series | None) -> pd.Series:
 
 
 __all__ = ["FEWEST_PEERS", "NameFits", "SectorTargets", "ShrunkBetas", "Target", "fitted",
-           "shrink", "shrunk_betas", "target_of"]
+           "sectors_by_rebalance", "shrink", "shrunk_betas", "target_of"]

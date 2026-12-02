@@ -462,7 +462,7 @@ class TestThroughTheServer:
         assert set(THEME_STATISTICS) <= set(statistics)
         assert statistics["theme_box"]["columns"][1]["labels"]["thematic"] == "Thematic"
         assert [parameter["name"] for parameter in theme["parameters"]] == [
-            "themes", "mixed_from", "thematic_from", "basket"]
+            "themes", "mixed_from", "thematic_from", "basket", "half_life"]
         assert "no_themes" in {reason["code"] for reason in listed["unavailable"]}
 
     def test_the_run_keeps_the_scores(self,

@@ -35,6 +35,8 @@ class RiskCategory(Category):
                   "risk_contributions",
                   "measured_contributions",
                   "diversification_ratio", "average_correlation",
+                  "thematic_risk", "thematic_risk_contributions", "theme_correlation",
+                  "thematic_forecast_check", "thematic_bias_test",
                   "concentration_by_risk", "absorption_ratio", "herfindahl",
                   "top_weights", "concentration_curve", "crisis_concentration",
                   "gini_and_entropy",
@@ -353,6 +355,51 @@ class RiskCategory(Category):
         """The correlation between holdings the weights and volatilities
         imply, at each rebalance."""
         return self._get("average_correlation", as_of=as_of)
+
+    # -- thematic model -------------------------------------------------------
+
+    def thematic_risk(self,
+                      *,
+                      as_of: Day = None) -> Any:
+        """From the thematic model at each rebalance, the volatility and
+        tracking error, each split into the market, the themes and
+        specific."""
+        return self._get("thematic_risk", as_of=as_of)
+
+    def thematic_risk_contributions(self,
+                                    *,
+                                    by: str | None = None) -> Any:
+        """Each name's marginal contribution, contribution and share of the
+        thematic model's expected risk at the last rebalance, with the
+        market's and each theme's.
+
+        ``by`` a grouping field of the names, such as ``"sector"``, adds
+        them up by the group each name was in that day."""
+        return self._get("thematic_risk_contributions", by=by)
+
+    def theme_correlation(self,
+                          *,
+                          as_of: Day = None) -> Any:
+        """The themes' correlations the thematic model implies at each
+        rebalance, and the effective number of independent theme bets."""
+        return self._get("theme_correlation", as_of=as_of)
+
+    def thematic_forecast_check(self,
+                                *,
+                                against: str | None = None,
+                                as_of: Day = None) -> Any:
+        """Each rebalance's expected volatility and tracking error from the
+        thematic model beside those measured until the next rebalance, and
+        the measured over the expected."""
+        return self._get("thematic_forecast_check", against=against, as_of=as_of)
+
+    def thematic_bias_test(self,
+                           *,
+                           against: str | None = None) -> Any:
+        """The spread of daily returns over the thematic model's forecast
+        in force: 1 when the forecasts were right on average, above 1 when
+        they ran low, below 1 when they ran high."""
+        return self._get("thematic_bias_test", against=against)
 
     def concentration_by_risk(self,
                               *,

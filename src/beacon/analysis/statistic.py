@@ -171,6 +171,13 @@ class Statistic(StrEnum):
     DIVERSIFICATION_RATIO = "diversification_ratio"
     AVERAGE_CORRELATION = "average_correlation"
 
+    # Thematic risk
+    THEMATIC_RISK = "thematic_risk"
+    THEMATIC_RISK_CONTRIBUTIONS = "thematic_risk_contributions"
+    THEME_CORRELATION = "theme_correlation"
+    THEMATIC_FORECAST_CHECK = "thematic_forecast_check"
+    THEMATIC_BIAS_TEST = "thematic_bias_test"
+
     # Concentration
     HERFINDAHL = "herfindahl"
     TOP_WEIGHTS = "top_weights"

@@ -24,6 +24,17 @@ TOP_WEIGHTS = (Column("largest", "Largest weight", FRACTION),
                *(Column(f"top_{k}", f"Top {k}", FRACTION) for k in (5, 10, 20, 25)),
                *(Column(f"names_for_{share}", f"Names for {share}%", COUNT)
                  for share in (50, 80, 90)))
+CONTRIBUTIONS = (Column("weight", "Weight", FRACTION),
+                 Column("marginal", "Marginal contribution", FRACTION),
+                 Column("contribution", "Contribution", FRACTION),
+                 Column("share", "Share of risk", FRACTION))
+FORECAST_CHECK = (Column("days", "Days", DAYS),
+                  Column("expected_volatility", "Expected volatility", FRACTION),
+                  Column("realised_volatility", "Realised volatility", FRACTION),
+                  Column("volatility_ratio", "Realised over expected", RATIO),
+                  Column("expected_tracking_error", "Expected tracking error", FRACTION),
+                  Column("realised_tracking_error", "Realised tracking error", FRACTION),
+                  Column("tracking_error_ratio", "Realised over expected", RATIO))
 FLOW_MONEY = (Column("flow", "Flow", MONEY), Column("trading_cost", "Trading cost", MONEY),
               Column("fees_received", "Fees received", MONEY),
               Column("net_cost", "Net cost", MONEY))
@@ -71,18 +82,11 @@ COLUMNS: dict[str, tuple[Column, ...]] = {
     "futures_basis_risk": (Column("mean_a_year", "Mean a year", FRACTION),
                            Column("tracking_error", "Tracking error", FRACTION),
                            Column("days", "Days", DAYS)),
-    "forecast_check": (
-        Column("days", "Days", DAYS),
-        Column("expected_volatility", "Expected volatility", FRACTION),
-        Column("realised_volatility", "Realised volatility", FRACTION),
-        Column("volatility_ratio", "Realised over expected", RATIO),
-        Column("expected_tracking_error", "Expected tracking error", FRACTION),
-        Column("realised_tracking_error", "Realised tracking error", FRACTION),
-        Column("tracking_error_ratio", "Realised over expected", RATIO)),
-    "risk_contributions": (Column("weight", "Weight", FRACTION),
-                           Column("marginal", "Marginal contribution", FRACTION),
-                           Column("contribution", "Contribution", FRACTION),
-                           Column("share", "Share of risk", FRACTION)),
+    "forecast_check": FORECAST_CHECK,
+    "thematic_forecast_check": FORECAST_CHECK,
+    "risk_contributions": CONTRIBUTIONS,
+    # BN-500: the thematic model's, as the factor model's.
+    "thematic_risk_contributions": CONTRIBUTIONS,
     "measured_contributions": (Column("share", "Share of risk", FRACTION),
                                Column("volatility", "Volatility", FRACTION),
                                Column("tracking_share", "Share of tracking risk", FRACTION),

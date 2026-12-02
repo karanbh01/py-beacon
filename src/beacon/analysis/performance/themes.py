@@ -68,6 +68,10 @@ DEFAULT_THEMES = (("ai", "AI"), ("clean_energy", "Clean energy"), ("space", "Spa
 # The lengths mixed and thematic start at.
 MIXED_FROM, THEMATIC_FROM = 0.15, 0.5
 
+# The sessions over which a session's weight in the thematic model's risk
+# forecast halves: half a year.
+HALF_LIFE = 126
+
 # The names a theme's daily return is measured on (BN-490): the index's, the
 # factor model's universe, or every name the data scores on a theme.
 INDEX_BASKET, SCORED_BASKET = "index", "scored"
@@ -93,16 +97,24 @@ class ThemeSettings:
         basket: The names each theme's daily return is measured on:
             ``index``, the index's names, or ``scored``, every name the data
             scores on one of the themes.
+        half_life: The sessions over which a session's weight in the
+            thematic model's risk forecast halves, so recent returns count
+            more (`beacon.analysis.risk.thematic_risk`); every session in
+            its window the same when None.
 
     Raises:
         ValueError: If there are no themes, a theme has no code, two share
-            one, the cuts are not 0 < *mixed_from* < *thematic_from* < 1, or
-            the basket is neither.
+            one, the cuts are not 0 < *mixed_from* < *thematic_from* < 1,
+            the basket is neither, or the half-life is not a whole number of
+            at least 1.
     """
     themes: tuple[tuple[str, str], ...] = DEFAULT_THEMES
     mixed_from: float = MIXED_FROM
     thematic_from: float = THEMATIC_FROM
     basket: str = INDEX_BASKET
+    # BN-500 (Karan, 2026-12-01): the thematic model weights recent returns
+    # more by default, unlike the factor risk model.
+    half_life: int | None = HALF_LIFE
 
     def __post_init__(self) -> None:
         listed = (self.themes,) if isinstance(self.themes, str) else self.themes
@@ -121,6 +133,14 @@ class ThemeSettings:
 
         if self.basket not in BASKETS:
             raise ValueError(f"The basket is {' or '.join(BASKETS)}, not {self.basket!r}.")
+
+        if self.half_life is not None and (self.half_life != int(self.half_life)
+                                           or self.half_life < 1):
+            raise ValueError(f"half_life is a whole number of sessions, at least 1, "
+                             f"got {self.half_life!r}.")
+
+        if self.half_life is not None:
+            object.__setattr__(self, "half_life", int(self.half_life))
 
         object.__setattr__(self, "themes", themes)
 

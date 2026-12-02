@@ -32,7 +32,7 @@ from ..statistics import (
     Summarised,
     Unavailable,
 )
-from . import themes
+from . import thematic, themes
 from .build import frame
 
 FACTORS, LOSS, CONTRIBUTIONS = "factors", "value_at_risk", "risk_contributions"
@@ -279,6 +279,8 @@ def statistics() -> list[StatisticSpec]:
         stat("average_correlation", "Average correlation", CONTRIBUTIONS, TABLE,
              "The correlation between holdings the weights and volatilities imply, at each "
              "rebalance.", _expected(["average_correlation"]), unit="ratio", settings=MODEL),
+        # BN-500: the thematic model's own forecast, after the factor model's.
+        *thematic.statistics(stat),
         stat("herfindahl", "Herfindahl and effective number", CONCENTRATION, TABLE,
              "Herfindahl of weights, its normalised form, and the effective number of "
              "holdings, at each rebalance.",
