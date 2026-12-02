@@ -19,6 +19,7 @@ from ..performance.risk_rating import RiskRatingSettings
 from ..performance.settings import AnalysisSettings
 from ..performance.style import THREE_YEARS, YEAR, StyleSettings
 from ..performance.themes import BASKETS, INDEX_BASKET, SCORED_BASKET, ThemeSettings
+from ..risk.macro_settings import FEWEST_WEEKS, MacroSettings
 
 DAILY, MONTH_END = "daily", "month_end"
 STEPS = (DAILY, MONTH_END)
@@ -253,6 +254,7 @@ class AnalysisOptions:
     betas: BetaOptions = field(default_factory=BetaOptions)
     style: StyleSettings = field(default_factory=StyleSettings)
     theme: ThemeSettings = field(default_factory=ThemeSettings)
+    macro: MacroSettings = field(default_factory=MacroSettings)
     risk_rating: RiskRatingSettings = field(default_factory=RiskRatingSettings)
     risk_return: RiskReturnSettings = field(default_factory=RiskReturnSettings)
 
@@ -475,6 +477,18 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
                                "thematic model's risk forecast halves, so recent returns count "
                                "more; every day in its window counts the same when empty.",
                                unit="days", suggestions=(63, 126, 252), minimum=1),
+    }),
+    # BN-499: the market and the macro factors, on weekly returns.
+    "macro": ("Macro model", {
+        "factors": Described("Factors", "Each macro factor, by name, with the market-data "
+                             "identifiers of the series it is read from and its measure: the "
+                             "daily change in a yield or spread (in its own units, percentage "
+                             "points for one quoted in percent), the change in the first "
+                             "series less the second, or a return. A factor the data has no "
+                             "series for is left out.", items="macro_factor"),
+        "weeks": Described("Weeks", "The weeks of returns before each rebalance a name's macro "
+                           "betas are fitted over.", unit="weeks", suggestions=(52, 104, 156),
+                           minimum=FEWEST_WEEKS),
     }),
     "risk_rating": ("Risk rating", {
         "volatility_bounds": Described("Volatility bounds", "The annualised volatility each "

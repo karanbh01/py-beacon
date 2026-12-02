@@ -83,25 +83,34 @@ class RunWindow:
 
     def _peers(self,
                model: str,
-               regressors: pd.DataFrame) -> SectorTargets | None:
-        """What the name's betas on *regressors* (the *model*'s: factors or
-        themes) are shrunk toward, worked out once for the run's every
-        name; None when the analysis options do not shrink them."""
+               regressors: pd.DataFrame,
+               returns: pd.DataFrame | None = None,
+               window: int | None = None) -> SectorTargets | None:
+        """What the name's betas on *regressors* (the *model*'s: factors,
+        themes or the macro factors) are shrunk toward, worked out once for
+        the run's every name; None when the analysis options do not shrink
+        them. The names' *returns* are the run's daily ones, over the rolling
+        window's days, unless given with their *window*."""
         # BN-498: kept by the whole run's context, so a profile of another
-        # name, in its sector or not, reads the same peers' fits.
+        # name, in its sector or not, reads the same peers' fits. BN-499: the
+        # macro model's on weekly returns, over its own window.
         context = self._whole
         options = context.options
 
         if not options.betas.shrinkage:
             return None
 
-        window, field = options.rolling.window, options.exposures.sector_field
+        window = window or options.rolling.window
+        field = options.exposures.sector_field
 
         def build() -> SectorTargets:
-            returns = context.run.tables[NAME_RETURNS]
-            returns = returns.set_axis(returns.columns.astype(str), axis=1)
+            found = returns
 
-            return SectorTargets(regressors, returns, context.factor_analytics.universe_on,
+            if found is None:
+                found = context.run.tables[NAME_RETURNS]
+                found = found.set_axis(found.columns.astype(str), axis=1)
+
+            return SectorTargets(regressors, found, context.factor_analytics.universe_on,
                                  sectors_by_rebalance(context.run.tables.get(REFERENCE), field),
                                  window)
 

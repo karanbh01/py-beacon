@@ -1,6 +1,7 @@
 # src/beacon/analysis/analytics/profile/factors.py
-"""A name's profile's factors: the risk model's exposures of it, and its
-returns' betas to the factors, at each rebalance."""
+"""A name's profile's factors: the risk model's exposures of it, its
+returns' betas to the factors, and its weekly returns' betas to the market
+and the macro factors, at each rebalance."""
 # BN-471 (Karan, 2026-11-25): both, side by side, so a disagreement can be
 # read; a name's betas are noisier than a portfolio's, so their t-statistics
 # are given with them.
@@ -10,7 +11,9 @@ from ...performance import formulas
 from ...reports.statistics import TOO_SHORT, Unavailable
 from ...risk import risk_store
 from ...risk.factors import ALPHA, regressed
+from ...risk.macro_model import WEEKS_A_YEAR
 from ...risk.shrinkage import SectorTargets, shrink
+from .columns import LABELS_ATTR
 
 
 def factor_exposures(name: str,
@@ -86,6 +89,31 @@ def factor_betas(name: str,
     found.attrs = {"window": window}
 
     return found.rename_axis("DATE")
+
+
+def macro_betas(name: str,
+                name_returns: pd.Series,
+                macro_returns: pd.DataFrame,
+                labels: dict[str, str],
+                rebalances: list[pd.Timestamp],
+                weeks: int,
+                peers: SectorTargets | None = None) -> pd.DataFrame:
+    """At each of *rebalances*: *name*'s weekly returns over the risk-free
+    rate (*name_returns*) regressed on the market's and each macro factor's
+    (*macro_returns*, `beacon.analysis.risk.macro_returns`) over the *weeks*
+    weeks to it, as `factor_betas` fits them, each factor by name and
+    labelled by *labels*, and with *peers* shrunk toward its sector's as it
+    shrinks them; its ``attrs["window"]`` is in weeks.
+
+    Raises:
+        Unavailable: If no rebalance has *weeks* weeks before it.
+    """
+    # BN-499: weekly, so the returns are over the rate already.
+    found = factor_betas(name, name_returns, macro_returns, rebalances, weeks, 0.0,
+                         WEEKS_A_YEAR, peers)
+    found.attrs[LABELS_ATTR] = labels
+
+    return found
 
 
 def _betas(name: str,

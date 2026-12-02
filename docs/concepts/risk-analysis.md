@@ -342,6 +342,19 @@ thematic.forecast_check(against="index")        # beside what followed
 thematic.bias_statistics(against="index")
 ```
 
+## The macro model
+
+A third model, beside the factor risk model and the thematic model,
+describes a portfolio by its sensitivity to rates, the yield curve,
+inflation, credit, oil, the dollar and gold, beyond the market. Its factors
+are market-traded series read from the run's data, and its betas come from
+regressing weekly returns on the market's and every factor's weekly figure
+together. A name's are its profile's `macro_betas` part and the instrument
+table's `macro_beta/<factor>` columns, shrunk toward its sector's; the
+fund's are the `macro_betas` statistic, never shrunk; and
+`macro_beta_attribution` splits the fund's by name and group. See
+[the macro model](macro-model.md).
+
 ## A name's betas, shrunk toward its sector's
 
 A name's betas from a regression on its own returns are noisy: over a
@@ -365,10 +378,12 @@ with no standard error, to a regressor that never moved, keeps its own.
 
 This applies to every beta of a regression of a single name's returns: the
 `factor_betas` part of a name's profile (on the market and the style
-factors) and its `theme_betas` part (on the market and the themes). Every
+factors), its `theme_betas` part (on the market and the themes) and its
+`macro_betas` part (on the market and the macro factors, weekly, over the
+`macro` options' `weeks`; see [the macro model](macro-model.md)). Every
 coefficient is shrunk, the market's included, each on its own; the
-intercept is not. The fund's own betas are never shrunk: the `factor_betas`
-and `theme_betas` statistics and its beta to a comparator. Nor are a name's
+intercept is not. The fund's own betas are never shrunk: the `factor_betas`,
+`theme_betas` and `macro_betas` statistics and its beta to a comparator. Nor are a name's
 beta to a portfolio (its profile's `period_statistics`, the per-name
 table's `beta`) or the beta attribution's measured figures, which use the
 names' own betas so that they add up to the fund's.

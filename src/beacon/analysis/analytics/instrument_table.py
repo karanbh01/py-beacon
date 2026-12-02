@@ -24,13 +24,17 @@ Its columns, in order (`COLUMNS`):
 - ``contribution``, its contribution to the fund's return
   (`attribution.contribution`), and ``risk_contribution``, to its expected
   risk at the last rebalance (`risk.risk_contributions`);
+- ``macro_beta/<factor>``, its betas to the market and each macro factor at
+  the last rebalance, over the ``macro`` options' weeks before it, shrunk as
+  its profile's ``macro_betas`` are;
 - ``days_to_sell``, at the last rebalance or month end.
 
 ``columns`` picks some, a weight column by its name alone for every
-portfolio's. `columns_of` gives each column's label and unit. A column the
-run cannot give is left out, and ``attrs`` say why
-under ``unavailable``, beside the ``basis``, the comparator (``against``),
-the ``currency`` the returns are in and the window's ``start`` and ``end``.
+portfolio's, and ``macro_beta`` for every factor's. `columns_of` gives each
+column's label and unit. A column the run cannot give is left out, and
+``attrs`` say why under ``unavailable``, beside the ``basis``, the
+comparator (``against``), the ``currency`` the returns are in and the
+window's ``start`` and ``end``.
 """
 # BN-454 (Karan, 2026-11-24): one table, so Drilldown and the risk-return
 # cloud read the same numbers (beacon-ui, 2026-11-24).
@@ -41,6 +45,7 @@ import pandas as pd
 
 from ...catalogue import COUNT, DATE, DAYS, FRACTION, RATIO
 from ..performance.name_figures import BASES, DAILY
+from ..reports.catalogue.macro import last_name_betas
 from ..reports.statistics import Column, Unavailable
 from ..risk.liquidity import PORTFOLIOS
 from .shape import ALL
@@ -50,8 +55,9 @@ OBSERVATIONS = "observations"
 FIGURES = ("total_return", "excess_return", "annualised_return", "volatility", "beta",
            "correlation", "tracking_error", "residual_risk")
 WEIGHTS = ("weight", "average_weight")
+MACRO_BETA = "macro_beta"
 COLUMNS = (*HELD, OBSERVATIONS, *FIGURES, *WEIGHTS, "contribution", "risk_contribution",
-           "days_to_sell")
+           MACRO_BETA, "days_to_sell")
 
 # Each column's label and unit; a weight column's is its kind's.
 LABELS = {"first_held": ("First held", DATE), "last_held": ("Last held", DATE),
@@ -66,7 +72,7 @@ LABELS = {"first_held": ("First held", DATE), "last_held": ("Last held", DATE),
           "average_weight": ("Average weight", FRACTION),
           "contribution": ("Contribution to return", FRACTION),
           "risk_contribution": ("Contribution to risk", FRACTION),
-          "days_to_sell": ("Days to sell", DAYS)}
+          MACRO_BETA: ("Macro beta", RATIO), "days_to_sell": ("Days to sell", DAYS)}
 OWN = ("total_return", "annualised_return", "volatility")
 
 
@@ -128,20 +134,26 @@ def per_name(instrument: Any,
 
 def columns_of(table: pd.DataFrame) -> list[Column]:
     """The label and unit of each of *table*'s columns, in its order: a
-    weight column's label names its portfolio."""
+    weight column's label names its portfolio, a macro beta's its factor."""
     found = []
 
     for name in table.columns:
         kind, _, book = str(name).partition("/")
         label, unit = LABELS[kind]
-        found.append(Column(str(name), f"{label} ({book})" if book else label, unit))
+
+        if kind == MACRO_BETA:
+            label = f"{book[:1].upper()}{book[1:].replace('_', ' ')} beta"
+        elif book:
+            label = f"{label} ({book})"
+
+        found.append(Column(str(name), label, unit))
 
     return found
 
 
 def _checked(columns: Sequence[str]) -> list[str]:
     unknown = [column for column in columns
-               if column not in COLUMNS and column.split("/")[0] not in WEIGHTS]
+               if column not in COLUMNS and column.split("/")[0] not in (*WEIGHTS, MACRO_BETA)]
 
     if unknown:
         raise ValueError(f"Unknown column {', '.join(unknown)}. Known: {', '.join(COLUMNS)}.")
@@ -178,6 +190,9 @@ def _part(instrument: Any,
 
     if column == "risk_contribution":
         return lambda: instrument._analytics._value("risk_contributions", {})["contribution"]
+
+    if kind == MACRO_BETA:
+        return lambda: _macro_betas(instrument, book, window)
 
     return lambda: instrument.days_to_sell()["days"]
 
@@ -247,6 +262,27 @@ def _latest_weights(instrument: Any,
         found[book] = weights.loc[weights.index <= last].iloc[-1].fillna(0.0)
 
     return pd.DataFrame(found).fillna(0.0)
+
+
+def _macro_betas(instrument: Any,
+                 factor: str,
+                 window: dict[str, Any]) -> pd.DataFrame | pd.Series:
+    """Each name's macro betas at the window's last rebalance, a column a
+    factor, the market first; *factor*'s alone when given.
+
+    Raises:
+        ValueError: If the macro model has no such factor.
+    """
+    # BN-499.
+    found = last_name_betas(instrument._analytics._context_for(**window))
+
+    if not factor:
+        return found
+
+    if factor not in found.columns:
+        raise ValueError(f"The macro model has no factor {factor!r}.")
+
+    return found[factor]
 
 
 def _by_name(table: pd.DataFrame,

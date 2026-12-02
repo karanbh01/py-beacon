@@ -1,25 +1,29 @@
 # src/beacon/analysis/attribution/betas.py
 """
 Where the fund's betas came from, by name and by group: its beta to the
-tracked comparator, its betas to the market and the style factors, and its
-betas to the market and the themes.
+tracked comparator, its betas to the market and the style factors, its betas
+to the market and the themes, and its betas to the market and the macro
+factors.
 
 **Measured.** A regression's coefficients are linear in what it explains.
 Each name's daily contribution to the fund's return (its weight at the close
 before times its return that day) is regressed on the same series, over the
-same days and with the same intercept, as the fund's own return is; whatever
-else moved the fund (cash, costs, futures, and the risk-free rate where the
-fund's return is taken over it) is ``other``, the fund's return less the
-names'. The names' coefficients and ``other``'s then add up to the fund's
-exactly. A group's is the regression of its names' daily contributions, each
-day by the group the name was in at the close before. On the active weights,
+same days and with the same intercept, as the fund's own return is (each
+week's contributions added up, where the fund's betas are fitted on weekly
+returns summed from its daily ones); whatever else moved the fund (cash,
+costs, futures, and the risk-free rate where the fund's return is taken over
+it) is ``other``, the fund's return less the names'. The names'
+coefficients and ``other``'s then add up to the fund's exactly. A group's is
+the regression of its names' daily contributions, each day by the group the
+name was in at the close before. On the active weights,
 against the fund's return less the comparator's, they add up to the fund's
 betas less the comparator's.
 
 **Forecast.** At a rebalance, each name's weight at the close times its
 figure: its beta to the comparator from the risk model, its exposure to each
-style factor, or its score on each theme. On the active weights they add up
-to the active figures. ``other`` has no forecast, and is left blank.
+style factor, its score on each theme, or its shrunk macro betas. On the
+active weights they add up to the active figures. ``other`` has no forecast,
+and is left blank.
 
     split(target, regressors, contributions)   # a measured split
     attribution(run, fund, active, figures, day, field)
@@ -64,11 +68,15 @@ class Regression:
         comparator: For the active regression, the comparator's return
             regressed as the fund's is, on the same days; its betas are
             given in the summary.
+        summed: For a target of weekly sums, what sums the names' daily
+            contributions into the same weeks; None for a daily target.
     """
     target: pd.Series
     regressors: pd.DataFrame
     against: str | None = None
     comparator: pd.Series | None = None
+    # BN-499: the macro model's weekly returns.
+    summed: Callable[[pd.DataFrame], pd.DataFrame] | None = None
 
 
 def split(target: pd.Series,
@@ -176,17 +184,28 @@ def _held(figures: Figures | None,
 def _measured(run: RunData,
               regression: Regression,
               field: str | None) -> Part:
-    """The measured split by name (with ``other``) and by group."""
+    """The measured split by name (with ``other``) and by group, each
+    name's and group's daily contributions summed into the target's weeks
+    when it is weekly."""
     target, regressors = regression.target, regression.regressors
-    daily = daily_contributions(run, regression.against).drop(columns=OTHER)
-    names = daily.reindex(target.index).fillna(0.0)
+    per = regression.summed or _daily
+    daily = daily_contributions(run, regression.against).drop(columns=OTHER).fillna(0.0)
+    names = per(daily).reindex(target.index).fillna(0.0)
     found = split(target, regressors, names)
     groups = _memberships(run, field)
 
     if groups is None:
         return found, None
 
-    return found, split(target, regressors, by_group(names, groups)).drop(OTHER)
+    # Grouped a day at a time, by the groups at the close before, then summed.
+    grouped = per(by_group(daily, groups)).reindex(target.index).fillna(0.0)
+
+    return found, split(target, regressors, grouped).drop(OTHER)
+
+
+def _daily(contributions: pd.DataFrame) -> pd.DataFrame:
+    """*contributions* as they are, for a daily target."""
+    return contributions
 
 
 def _forecast(run: RunData,
@@ -198,11 +217,11 @@ def _forecast(run: RunData,
     """Each name's weight (less *against*'s) at *day*'s close times its
     figures, blank for a name held without them, and the same added up by
     group; None without figures."""
-    # BN-498: these figures are exposures, scores and the risk model's betas,
-    # none a regression of a name's own returns, so none is shrunk; the macro
-    # model's forecast (BN-499) will take the names' shrunk betas
-    # (`beacon.analysis.risk.shrinkage`). The measured split keeps the own
-    # betas, as only they add up to the fund's.
+    # BN-498: exposures, scores and the risk model's betas are no regression
+    # of a name's own returns, so none is shrunk; the macro model's forecast
+    # (BN-499) is the names' shrunk betas (`beacon.analysis.risk.shrinkage`),
+    # the one regression forecast. The measured split keeps the own betas, as
+    # only they add up to the fund's.
     if held is None or day is None:
         return None
 

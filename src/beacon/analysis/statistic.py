@@ -156,6 +156,7 @@ class Statistic(StrEnum):
     FACTOR_RETURNS = "factor_returns"
     FACTOR_BETAS = "factor_betas"
     THEME_BETAS = "theme_betas"
+    MACRO_BETAS = "macro_betas"
 
     # Value at risk
     VALUE_AT_RISK = "value_at_risk"
@@ -199,6 +200,7 @@ class Statistic(StrEnum):
     BETA_ATTRIBUTION = "beta_attribution"
     FACTOR_BETA_ATTRIBUTION = "factor_beta_attribution"
     THEME_BETA_ATTRIBUTION = "theme_beta_attribution"
+    MACRO_BETA_ATTRIBUTION = "macro_beta_attribution"
     CURRENCY_ATTRIBUTION = "currency_attribution"
     FACTOR_ATTRIBUTION = "factor_attribution"
     IMPLEMENTATION_BREAKDOWN = "implementation_breakdown"

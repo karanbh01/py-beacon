@@ -24,6 +24,7 @@ peers with betas, is shrunk toward every name of the universe, its ``tau^2``
 measured over them all; with fewer than two, it keeps its own betas.
 
     shrunk_betas(regressors, returns, sectors, window)   # every name at once
+    name_betas(regressors, returns, names, window, sectors)   # own, or shrunk
     SectorTargets(regressors, returns, universe, sectors, window).target(day, name)
 """
 # BN-498. Agreed with Karan on 2026-12-01.
@@ -322,6 +323,37 @@ def shrunk_betas(regressors: pd.DataFrame,
                        shrunk=shrunk)
 
 
+def name_betas(regressors: pd.DataFrame,
+               returns: pd.DataFrame,
+               names: Sequence[str],
+               window: int,
+               sectors: pd.Series | None = None,
+               peers: Sequence[str] | None = None) -> pd.DataFrame:
+    """Each of *names*' betas on *regressors* over their last *window* days,
+    a row a name, blank for one without them: its own, or shrunk toward its
+    sector's by *sectors* (a name's sector, by name) when they are given,
+    its peers those of *peers* with returns, or every name of *returns*
+    when None."""
+    # BN-500, for the thematic model; BN-499 the macro model's forecast too.
+    # Fitted as a profile's are, so a name's are its fit over the window
+    # exactly; a peer may reach back over its last two windows.
+    covered = [str(name) for name in names]
+    lookback = regressors.dropna().iloc[-LOOKBACK * window:]
+
+    if sectors is None:
+        rows = returns.reindex(index=lookback.index, columns=covered)
+
+        return fitted(lookback, rows, window).betas.reindex(covered)
+
+    known = {str(name) for name in returns.columns}
+    drawn = [str(name) for name in peers if str(name) in known] if peers is not None else None
+    columns = list(dict.fromkeys([*covered, *(drawn or [])]))
+    rows = returns.reindex(index=lookback.index, columns=columns)
+    found = shrunk_betas(lookback, rows, sectors, window, peers=drawn)
+
+    return found.shrunk.reindex(covered)
+
+
 def sectors_by_rebalance(reference: pd.DataFrame | None,
                          field: str) -> dict[pd.Timestamp, pd.Series]:
     """Each name's *field* at each rebalance of the run's reference
@@ -345,4 +377,4 @@ def _named(sectors: pd.Series | None) -> pd.Series:
 
 
 __all__ = ["FEWEST_PEERS", "NameFits", "SectorTargets", "ShrunkBetas", "Target", "fitted",
-           "sectors_by_rebalance", "shrink", "shrunk_betas", "target_of"]
+           "name_betas", "sectors_by_rebalance", "shrink", "shrunk_betas", "target_of"]

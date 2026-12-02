@@ -294,7 +294,14 @@ before it: its returns regressed on the market's return and each theme's
 return less the market's, with no style factors, each beta with its
 t-statistic, and the regression's R-squared, its betas shrunk and its
 columns named as `factor_betas`' are. A run whose data had no scores
-for the themes gives both as unavailable. `style` has a row a rebalance: the
+for the themes gives both as unavailable. `macro_betas` has a row a
+rebalance with the analysis options' `macro.weeks` weeks before it: the
+name's weekly returns regressed on the market's and each macro factor's
+weekly figure together (see [the macro model](concepts/macro-model.md)),
+each beta with its t-statistic, and the regression's R-squared, its betas
+shrunk and its columns named as `factor_betas`' are, a factor by its name
+(`beta/rates`, ...). It is unavailable without the data store, or when the
+data has none of the macro factors' series. `style` has a row a rebalance: the
 name's place in the style box, by position and by cell, and whether it moved
 cell; a stored run's are read from what its analysis kept. `theme` and
 `style_theme` have the same rows: the name's place in the theme box, by size

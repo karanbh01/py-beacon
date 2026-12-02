@@ -6,6 +6,7 @@ in its cross-section, its covariance or its factors.
 
     themes = ThemeReturns(factor_analytics, ThemeSettings())
     themes.theme_returns()     # a row a day: the market's, then each theme's
+    themes.market_returns()    # the market's alone, which the macro model reads too
 
 **The basket.** Each day, each name in it is weighted by its market cap at
 the close before times its score on the theme in force (see
@@ -70,6 +71,7 @@ class ThemeReturns:
         self.factors = factors
         self.settings = settings
         self._returns: pd.DataFrame | None = None
+        self._market: pd.Series | None = None
 
     @property
     def codes(self) -> list[str]:
@@ -91,13 +93,32 @@ class ThemeReturns:
                 rebalance.
         """
         if self._returns is None:
-            self._returns = self._estimated()
+            self._returns = self._estimated(self.codes)
 
         return self._returns
 
-    def _estimated(self) -> pd.DataFrame:
-        """The theme returns, worked out a stretch between rebalances at a
-        time, on each of which the universe and the scores stay the same."""
+    def market_returns(self) -> pd.Series:
+        """Each day's return to the market, from the run's second day: the
+        theme returns' first column, worked out without the themes when
+        they have not been.
+
+        Raises:
+            CalculationError: As `theme_returns` does.
+        """
+        # BN-499: the macro model's market, the same as the thematic model's.
+        if self._returns is not None:
+            return self._returns[MARKET_FACTOR]
+
+        if self._market is None:
+            self._market = self._estimated([])[MARKET_FACTOR]
+
+        return self._market
+
+    def _estimated(self,
+                   codes: list[str]) -> pd.DataFrame:
+        """The market's and *codes*' returns, worked out a stretch between
+        rebalances at a time, on each of which the universe and the scores
+        stay the same."""
         tables = self.factors.run.tables
         rebalances = pd.DatetimeIndex(self.factors.dates)
 
@@ -111,7 +132,8 @@ class ThemeReturns:
         stretches = _stretches(days, rebalances)
         universes = {at: self.factors.universe_on(rebalances[max(at, 0)]) for at in stretches}
         # Each stretch's basket: its universe, or every name scored.
-        scored = self._scored_names() if self.settings.basket == SCORED_BASKET else None
+        scored = (self._scored_names() if self.settings.basket == SCORED_BASKET and codes
+                  else None)
         baskets = {at: universe if scored is None else scored
                    for at, universe in universes.items()}
         names = sorted({name for at in stretches for name in [*universes[at], *baskets[at]]})
@@ -122,7 +144,8 @@ class ThemeReturns:
         # first rebalance, else the last rebalance before it.
         stands = {at: ([days[row - 1] for row in rows] if at == BEFORE
                        else [rebalances[at]] * len(rows)) for at, rows in stretches.items()}
-        scores = self._scores(names, sorted({day for found in stands.values() for day in found}))
+        scores = self._scores(names, sorted({day for found in stands.values() for day in found}),
+                              codes)
         found: dict[pd.Timestamp, list[float]] = {}
 
         for at, rows in stretches.items():
@@ -136,7 +159,7 @@ class ThemeReturns:
             found.update({days[rows[day]]: values for day, values in fitted.items()})
 
         table = pd.DataFrame.from_dict(dict(sorted(found.items())), orient="index",
-                                       columns=[MARKET_FACTOR, *self.codes], dtype=float)
+                                       columns=[MARKET_FACTOR, *codes], dtype=float)
         table.index = pd.DatetimeIndex(table.index)
 
         return table
@@ -193,8 +216,9 @@ class ThemeReturns:
 
     def _scores(self,
                 names: list[str],
-                dates: list[pd.Timestamp]) -> dict[str, pd.DataFrame]:
-        """Each theme's scores of *names* in force on each of *dates*, held
+                dates: list[pd.Timestamp],
+                codes: list[str]) -> dict[str, pd.DataFrame]:
+        """Each of *codes*' scores of *names* in force on each of *dates*, held
         between 0 and 1 and 0 where a name has none: a table a theme, dates
         by name. A score older than the run's limit is not in force."""
         features = self.factors.source.features
@@ -203,7 +227,7 @@ class ThemeReturns:
 
         return {code: features.table_as_of(names, code, dates, THEMES_TYPE,
                                            oldest).clip(0.0, 1.0)
-                for code in self.codes}
+                for code in codes}
 
 
 def _stretches(days: pd.DatetimeIndex,

@@ -8,8 +8,10 @@ from its factor work (`beacon.analysis.risk.factor_store`).
 
 What is kept is keyed by the themes, the basket and the universe they were
 measured over, so a run asked about other themes works them out again.
+`keep_table` and `restore_table` keep any such table under a key, as the
+macro model's weekly returns are (`beacon.analysis.risk.macro_store`).
 """
-# BN-490.
+# BN-490; BN-499 the tables kept under a key, shared with the macro model.
 import hashlib
 import json
 from pathlib import Path
@@ -43,9 +45,7 @@ def keep(themes: ThemeReturns,
     if themes._returns is None:
         return False
 
-    write_panels(folder / FOLDER, {RETURNS: themes._returns})
-    (folder / FOLDER / KEY_FILE).write_text(json.dumps({"key": fingerprint(themes)}),
-                                            encoding="utf-8")
+    keep_table(themes._returns, fingerprint(themes), folder / FOLDER)
 
     return True
 
@@ -54,24 +54,49 @@ def restore(themes: ThemeReturns,
             folder: Path) -> bool:
     """Give *themes* the returns kept under *folder* for its themes; False,
     leaving it to work them out, when none were kept for them."""
-    path = folder / FOLDER / KEY_FILE
+    found = restore_table(fingerprint(themes), folder / FOLDER)
 
-    if not path.exists() or read_manifest(folder / FOLDER) is None:
+    if found is None:
         return False
 
-    kept: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
-
-    if kept.get("key") != fingerprint(themes):
-        return False
-
-    table = read_panels(folder / FOLDER)[RETURNS]
-    # Built as the returns are, a column a theme, so its labels are of the
-    # same kind.
-    returns = pd.DataFrame({name: table[name] for name in table.columns}, index=table.index)
-    returns.index.name = None
-    themes._returns = returns
+    themes._returns = found
 
     return True
 
 
-__all__ = ["fingerprint", "keep", "restore"]
+def keep_table(table: pd.DataFrame,
+               key: str,
+               folder: Path) -> None:
+    """Keep *table* in *folder* under *key*."""
+    write_panels(folder, {RETURNS: table})
+    _key_file(folder).write_text(json.dumps({"key": key}), encoding="utf-8")
+
+
+def restore_table(key: str,
+                  folder: Path) -> pd.DataFrame | None:
+    """The table kept in *folder* under *key*; None when none was."""
+    path = _key_file(folder)
+
+    if not path.exists() or read_manifest(folder) is None:
+        return None
+
+    kept: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+
+    if kept.get("key") != key:
+        return None
+
+    table = read_panels(folder)[RETURNS]
+    # Built as the returns are, a column a series, so its labels are of the
+    # same kind.
+    returns = pd.DataFrame({name: table[name] for name in table.columns}, index=table.index)
+    returns.index.name = None
+
+    return returns
+
+
+def _key_file(folder: Path) -> Path:
+    """The file a kept table's key is in: named after its folder."""
+    return folder / f"{folder.name}.json"
+
+
+__all__ = ["fingerprint", "keep", "keep_table", "restore", "restore_table"]

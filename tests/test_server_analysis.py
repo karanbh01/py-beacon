@@ -270,10 +270,11 @@ class TestAName_sProfile:
         daily = found["parts"]["daily_weights"]
         fund = [row[0] for row in daily["data"]]
 
-        # The run is too short for its risk model (BN-470, BN-471), and its
-        # data scores no name on a theme (BN-490, BN-491).
-        missing = {"risk", "factor_exposures", "theme_exposures", "theme_betas", "theme",
-                   "style_theme"}
+        # The run is too short for its risk model (BN-470, BN-471), its data
+        # scores no name on a theme (BN-490, BN-491), and it is read without
+        # the data store the macro series are in (BN-499).
+        missing = {"risk", "factor_exposures", "theme_exposures", "theme_betas", "macro_betas",
+                   "theme", "style_theme"}
         assert set(found["parts"]) == set(kept.parts) - missing
         assert set(found["unavailable"]) == missing
         assert found["unavailable"]["theme_betas"] == found["unavailable"]["theme_exposures"]

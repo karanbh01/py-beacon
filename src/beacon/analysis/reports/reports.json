@@ -353,7 +353,8 @@
     "thematic_risk_contributions",
     "theme_correlation",
     "thematic_forecast_check",
-    "thematic_bias_test"
+    "thematic_bias_test",
+    "macro_betas"
    ],
    "views": {
     "volatility": "both",
@@ -387,6 +388,7 @@
     "theme_correlation",
     "thematic_forecast_check",
     "thematic_bias_test",
+    "macro_betas",
     "value_at_risk",
     "expected_shortfall",
     "stress_windows",
@@ -625,6 +627,7 @@
     "beta_attribution",
     "factor_beta_attribution",
     "theme_beta_attribution",
+    "macro_beta_attribution",
     "currency_attribution",
     "factor_attribution"
    ],
@@ -641,6 +644,7 @@
     "beta_attribution",
     "factor_beta_attribution",
     "theme_beta_attribution",
+    "macro_beta_attribution",
     "currency_attribution",
     "factor_attribution",
     "implementation_breakdown"

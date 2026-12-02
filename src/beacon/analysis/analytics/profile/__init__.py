@@ -13,6 +13,7 @@ One name over a run: `result.analytics.instrument.profile(name)`.
     profile.factor_betas               # a row a rebalance
     profile.theme_exposures            # a row a rebalance
     profile.theme_betas                # a row a rebalance
+    profile.macro_betas                # a row a rebalance
     profile.style                      # a row a rebalance
     profile.theme                      # a row a rebalance
     profile.style_theme                # a row a rebalance
@@ -133,6 +134,14 @@ see `beacon.analysis.risk.theme_returns`), shrunk as ``factor_betas`` are;
 its ``attrs`` say the window.
 Each part's ``attrs["labels"]`` gives each theme's label by its code.
 
+``macro_betas`` has a row for each rebalance with the ``macro`` options'
+weeks before it: the name's weekly returns over the risk-free rate regressed
+on the market's and each macro factor's weekly figure together
+(``beta/market``, ``beta/rates``, ...; see
+`beacon.analysis.risk.macro_returns`), shrunk and laid out as
+``factor_betas`` are; its ``attrs`` say the window, in weeks, and each
+factor's label (``labels``).
+
 ``style`` has a row for each rebalance the run kept the names'
 characteristics on: where the name sat in the style box
 (`beacon.analysis.performance.style`), by position from 0 to 3 on each axis
@@ -205,10 +214,8 @@ from typing import Any
 
 import pandas as pd
 
-from ....exceptions import CalculationError
 from ...performance.themes import SIZE, STYLE
 from ...reports.catalogue.themes import kept_themes
-from ...reports.statistics import TOO_SHORT, Unavailable
 from ..groupings import FREQUENCIES
 from . import (
     characteristics,
@@ -221,22 +228,22 @@ from . import (
     trading,
     weights,
 )
+from .betas import BetaParts
 from .columns import ACTIVE, LABELS, REBALANCE, columns_of
 from .risk import liquidity_dates, liquidity_of
-from .window import RunWindow
 
 # BN-487: the periods ``attribution`` is given by.
 BY = (*FREQUENCIES, REBALANCE)
 
 
-class Profile(RunWindow):
+class Profile(BetaParts):
     """One name over a run: a dated table a part, worked out when first
     asked for."""
 
     parts = ("rebalance_weights", "daily_weights", "attribution", "period_statistics", "risk",
              "liquidity", "factor_exposures", "factor_betas", "theme_exposures", "theme_betas",
-             "style", "theme", "style_theme", "key_data", "corporate_actions", "trades",
-             "events", "selection")
+             "macro_betas", "style", "theme", "style_theme", "key_data", "corporate_actions",
+             "trades", "events", "selection")
 
     def __init__(self,
                  name: str,
@@ -349,28 +356,6 @@ class Profile(RunWindow):
         return factors.factor_exposures(self.name, self._fitted("name_exposures"), self.days())
 
     @cached_property
-    def factor_betas(self) -> pd.DataFrame:
-        """At each rebalance: the name's returns' beta to each factor over
-        the rolling window before it, with its t-statistic, and the
-        regression's R-squared.
-
-        Raises:
-            Unavailable: Without the data store, or when no rebalance has the
-                window's days before it.
-        """
-        context = self._whole
-
-        try:
-            factor_returns = context.factor_analytics.factor_returns()
-        except CalculationError as error:
-            raise Unavailable(TOO_SHORT, str(error)) from error
-
-        return factors.factor_betas(self.name, self._returns(), factor_returns, self._within(),
-                                    context.options.rolling.window, context.run.risk_free_rate,
-                                    context.run.periods_per_year,
-                                    self._peers("factors", factor_returns))
-
-    @cached_property
     def theme_exposures(self) -> pd.DataFrame:
         """At each rebalance: the name's score on each theme, 0 where it had
         none.
@@ -383,30 +368,6 @@ class Profile(RunWindow):
         kept = kept_themes(self._context.run.tables, settings)
 
         return themes.theme_exposures(self.name, kept, settings, self._within())
-
-    @cached_property
-    def theme_betas(self) -> pd.DataFrame:
-        """At each rebalance: the name's returns' beta to the market and to
-        each theme over the rolling window before it, with its t-statistic,
-        and the regression's R-squared.
-
-        Raises:
-            Unavailable: As `theme_exposures` is, without the data store, or
-                when no rebalance has the window's days before it.
-        """
-        context = self._whole
-        settings = context.options.theme
-        kept_themes(context.run.tables, settings)
-
-        try:
-            theme_returns = context.theme_returns.theme_returns()
-        except CalculationError as error:
-            raise Unavailable(TOO_SHORT, str(error)) from error
-
-        return themes.theme_betas(self.name, self._returns(), theme_returns, settings,
-                                  self._within(), context.options.rolling.window,
-                                  context.run.risk_free_rate, context.run.periods_per_year,
-                                  self._peers("themes", theme_returns))
 
     @cached_property
     def style(self) -> pd.DataFrame:

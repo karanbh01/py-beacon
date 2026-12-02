@@ -33,7 +33,8 @@ PLACED = {
         downside_deviation semi_variance skew excess_kurtosis tail_ratio serial_correlation
         return_histogram return_distribution bootstrap_ranges value_at_risk expected_shortfall
         stress_windows portfolio_risk_return efficient_frontier factor_exposures theme_exposures
-        factor_returns factor_betas theme_betas expected_risk forecast_check bias_test
+        factor_returns factor_betas theme_betas macro_betas expected_risk forecast_check
+        bias_test
         risk_contributions
         measured_contributions
         diversification_ratio average_correlation thematic_risk thematic_risk_contributions
@@ -59,7 +60,7 @@ PLACED = {
     VEHICLE: "etf_premium futures_trading futures_basis futures_basis_risk",
     ATTRIBUTION: """
         contribution active_attribution brinson beta_attribution factor_beta_attribution
-        theme_beta_attribution currency_attribution factor_attribution
+        theme_beta_attribution macro_beta_attribution currency_attribution factor_attribution
         implementation_breakdown""",
     INSTRUMENT: "style_positions theme_positions style_theme_positions",
 }

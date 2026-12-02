@@ -68,6 +68,7 @@ nav:
       - Performance: concepts/performance.md
       - Portfolio: concepts/portfolio.md
       - Risk analysis: concepts/risk-analysis.md
+      - Macro model: concepts/macro-model.md
       - Risk model: concepts/risk-model.md
       - Attribution: concepts/attribution.md
       - Charts: concepts/charts.md

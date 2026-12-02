@@ -24,8 +24,8 @@ class AttributionCategory(Category):
 
     name = "attribution"
     statistics = ("contribution", "active_attribution", "brinson", "beta_attribution",
-                  "factor_beta_attribution", "theme_beta_attribution", "currency_attribution",
-                  "factor_attribution", "implementation_breakdown")
+                  "factor_beta_attribution", "theme_beta_attribution", "macro_beta_attribution",
+                  "currency_attribution", "factor_attribution", "implementation_breakdown")
 
     # -- attribution ----------------------------------------------------------
 
@@ -92,6 +92,18 @@ class AttributionCategory(Category):
         from the names' theme scores at the window's last rebalance.
         ``of="active"`` gives the active columns."""
         return self._get("theme_beta_attribution", of=of, start=start, end=end)
+
+    def macro_beta_attribution(self,
+                               *,
+                               of: str = FUND,
+                               start: Day = None,
+                               end: Day = None) -> Any:
+        """The fund's betas to the market and the macro factors by name and
+        group, on weekly returns over the weeks ending in the window:
+        measured, adding up to its macro betas, and forecast from the names'
+        shrunk macro betas at the window's last rebalance. ``of="active"``
+        gives the active columns."""
+        return self._get("macro_beta_attribution", of=of, start=start, end=end)
 
     def currency_attribution(self,
                              *,

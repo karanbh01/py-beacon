@@ -32,7 +32,7 @@ from ..statistics import (
     Summarised,
     Unavailable,
 )
-from . import thematic, themes
+from . import macro, thematic, themes
 from .build import frame
 
 FACTORS, LOSS, CONTRIBUTIONS = "factors", "value_at_risk", "risk_contributions"
@@ -239,6 +239,11 @@ def statistics() -> list[StatisticSpec]:
              "and alpha.", themes.betas, unit="ratio", rolling=MODERATE,
              roll=themes.rolling_betas,
              settings=("rolling.window", "theme.themes", "theme.basket")),
+        # BN-499: on weekly returns, so it does not roll as the daily ones do.
+        stat("macro_betas", "Macro betas", FACTORS, TABLE, "Returns-based betas of the fund "
+             "to the market and the macro factors together, on weekly returns, with "
+             "t-statistics, R-squared and alpha.", macro.betas, unit="ratio",
+             settings=macro.SETTINGS),
         stat("value_at_risk", "Value at risk", LOSS, FIGURES, "The loss exceeded one day (or "
              "more) in twenty or a hundred: historical, normal and Cornish-Fisher.",
              _loss(VAR), unit="fraction", rolling=MODERATE, settings=LOSS_SETTINGS,

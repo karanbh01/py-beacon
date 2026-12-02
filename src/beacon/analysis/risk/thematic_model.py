@@ -43,7 +43,7 @@ import pandas as pd
 
 from ...exceptions import CalculationError
 from ...risk.covariance import weighted_covariance, weighted_variance
-from .shrinkage import LOOKBACK, fitted, shrunk_betas
+from .shrinkage import name_betas
 
 
 @dataclass(frozen=True)
@@ -148,7 +148,7 @@ def estimate(regressors: pd.DataFrame,
         raise CalculationError("Thematic model", f"no name has a return on each of the "
                                                  f"{window} sessions it is estimated on")
 
-    betas = _betas(regressors, returns, covered, window, sectors, peers)
+    betas = name_betas(regressors, returns, covered, window, sectors, peers)
     values = block.to_numpy(dtype=float)
     residuals = panel[covered].to_numpy(dtype=float) - values @ betas.to_numpy(dtype=float).T
     factors = list(block.columns)
@@ -157,32 +157,6 @@ def estimate(regressors: pd.DataFrame,
 
     return ThematicModel(pd.DataFrame(covariance, index=factors, columns=factors),
                          betas, pd.Series(specific, index=covered), len(block))
-
-
-def _betas(regressors: pd.DataFrame,
-           returns: pd.DataFrame,
-           covered: list[str],
-           window: int,
-           sectors: pd.Series | None,
-           peers: Sequence[str] | None) -> pd.DataFrame:
-    """Each covered name's betas over the last *window* sessions, shrunk
-    toward its sector's when *sectors* are given."""
-    # Fitted as a profile's are, so a covered name's are its fit over the
-    # window exactly; a peer may reach back over its last two windows.
-    lookback = regressors.iloc[-LOOKBACK * window:]
-
-    if sectors is None:
-        rows = returns.reindex(index=lookback.index, columns=covered)
-
-        return fitted(lookback, rows, window).betas.reindex(covered)
-
-    known = {str(name) for name in returns.columns}
-    drawn = [str(name) for name in peers if str(name) in known] if peers is not None else None
-    columns = list(dict.fromkeys([*covered, *(drawn or [])]))
-    rows = returns.reindex(index=lookback.index, columns=columns)
-    found = shrunk_betas(lookback, rows, sectors, window, peers=drawn)
-
-    return found.shrunk.reindex(covered)
 
 
 def effective_bets(covariance: pd.DataFrame,

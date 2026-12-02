@@ -35,11 +35,12 @@ from ..performance.crises import NAMED_CRISES, CrisisAnalytics
 from ..performance.portfolio import PORTFOLIOS, PortfolioAnalytics
 from ..performance.regimes import RegimeAnalytics
 from ..performance.relative_analytics import RelativeAnalytics
-from ..risk import factor_store, risk_store, theme_store
+from ..risk import factor_store, macro_store, risk_store, theme_store
 from ..risk.concentration import ConcentrationAnalytics
 from ..risk.contributions import RiskOverTime
 from ..risk.factors import FactorAnalytics
 from ..risk.liquidity import LiquidityAnalytics
+from ..risk.macro_returns import MacroReturns
 from ..risk.thematic_risk import ThematicRisk
 from ..risk.theme_returns import ThemeReturns
 from ..risk.var import RiskOfLoss
@@ -272,6 +273,7 @@ class Context:
 
         kept = factor_store.keep(self.factor_analytics, folder) or kept
         kept = self._keep_themes(folder) or kept
+        kept = self._keep_macro(folder) or kept
 
         # BN-470: when the analysis fitted the risk model, the rebalances it
         # did not fit are fitted here, so a name's profile never waits.
@@ -308,6 +310,40 @@ class Context:
             return False
 
         return theme_store.keep(themes, folder)
+
+    @cached_property
+    def macro_returns(self) -> MacroReturns:
+        """The run's weekly macro returns, the market's and each macro
+        factor's: as kept with a stored run for these factors, else worked
+        out when first read."""
+        # BN-499: the market is the thematic model's, read only when needed,
+        # so a run whose data has no macro series never measures it.
+        found = MacroReturns(self.run, self.require_source(), self.options.macro,
+                             self._market_returns)
+
+        if self.folder is not None:
+            macro_store.restore(found, self.folder)
+
+        return found
+
+    def _market_returns(self) -> pd.Series:
+        """The market's daily return, as the thematic model measures it."""
+        return self.theme_returns.market_returns()
+
+    def _keep_macro(self,
+                    folder: Path) -> bool:
+        """Keep the macro returns with the run in *folder*, worked out here
+        when the data has a macro factor's series; False when it has none,
+        or they cannot be measured."""
+        macro = self.macro_returns
+
+        try:
+            if macro._returns is None and macro.available():
+                macro.macro_returns()
+        except (CalculationError, DataNotFoundError):
+            return False
+
+        return macro_store.keep(macro, folder)
 
     @cached_property
     def thematic_risk(self) -> ThematicRisk:

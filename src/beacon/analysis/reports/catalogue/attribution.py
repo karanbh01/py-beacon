@@ -5,7 +5,7 @@ against the tracked comparator, by Brinson-Fachler effect, by currency, by
 factor, and the implementation breakdown of the tracking difference; and
 where its betas came from, by name and group.
 """
-# BN-398/BN-400; BN-495 the beta attribution.
+# BN-398/BN-400; BN-495 the beta attribution; BN-499 the macro model's.
 from collections.abc import Callable
 from contextlib import suppress
 from typing import Any
@@ -32,6 +32,7 @@ from ..statistics import (
     Summarised,
     Unavailable,
 )
+from . import macro
 from .risk import MODEL, long_enough
 from .themes import kept_themes, rebalances
 
@@ -175,20 +176,39 @@ def _theme_betas(context: Context) -> Summarised:
     return Summarised(found.table, {**found.summary, "labels": settings.labels})
 
 
+def _macro_betas(context: Context) -> Summarised:
+    """The fund's betas to the market and every macro factor, as
+    ``macro_betas`` fits them, on weekly returns over the weeks ending in the
+    window, split by name and group; the forecast from the names' shrunk
+    macro betas at the window's last rebalance."""
+    found = macro.macro_of(context)
+    day = betas.rebalance_in(_rebalances(context), context.window()[1])
+    split = _regressed(context, found.macro_returns(),
+                       lambda on: macro.name_betas_on(context, on), day, found.weekly)
+    summary = {**split.summary, "labels": found.labels}
+    summary["weeks"] = summary.pop("days")
+
+    return Summarised(split.table, summary)
+
+
 def _regressed(context: Context,
                regressors: pd.DataFrame,
                figures: betas.Figures,
-               day: pd.Timestamp | None) -> Summarised:
+               day: pd.Timestamp | None,
+               summed: Callable[[Any], Any] | None = None) -> Summarised:
     """The fund's daily returns over the risk-free rate regressed on
     *regressors* over the window, split by name and group, and against the
-    tracked comparator when the run kept its weights."""
+    tracked comparator when the run kept its weights; each return summed
+    into *regressors*' weeks first by *summed*, when given."""
     run = context.run
     start, end = context.window()
     rate = formulas.daily_rate(run.risk_free_rate, run.periods_per_year)
-    target, found = betas.window(run.returns - rate, regressors, start, end)
+    per = summed or _as_given
+    target, found = betas.window(per(run.returns - rate).dropna(), regressors, start, end)
+    unit = "days" if summed is None else "weeks"
 
     if len(target) < MINIMUM_DAYS:
-        raise Unavailable(TOO_SHORT, f"{len(target)} days of fund and factor returns in "
+        raise Unavailable(TOO_SHORT, f"{len(target)} {unit} of fund and factor returns in "
                                      f"the window, fewer than {MINIMUM_DAYS}.")
 
     tracked = context.tracked
@@ -196,13 +216,19 @@ def _regressed(context: Context,
 
     if tracked is not None and _kept(context, tracked):
         ours, theirs = aligned(run.returns, run.comparators[tracked])
-        less, on = betas.window(ours - theirs, regressors, start, end)
-        active = Regression(less, on, tracked, (theirs - rate).loc[less.index])
+        less, on = betas.window(per(ours - theirs).dropna(), regressors, start, end)
+        active = Regression(less, on, tracked, per(theirs - rate).loc[less.index],
+                            summed=summed)
 
-    table, summary = betas.attribution(run, Regression(target, found), active, figures, day,
-                                       context.options.attribution.grouping)
+    table, summary = betas.attribution(run, Regression(target, found, summed=summed), active,
+                                       figures, day, context.options.attribution.grouping)
 
     return Summarised(table, summary)
+
+
+def _as_given(returns: Any) -> Any:
+    """*returns* as they are, daily."""
+    return returns
 
 
 def _kept(context: Context,
@@ -272,6 +298,11 @@ def statistics() -> list[StatisticSpec]:
              long_enough(_theme_betas),
              settings=(*GROUPING, "window.tracked", "theme.themes", "theme.basket"),
              unit="ratio"),
+        stat("macro_beta_attribution", "Macro beta attribution", "The fund's betas to the "
+             "market and the macro factors by name and group, on weekly returns: measured, "
+             "adding up to its macro betas, and forecast from the names' shrunk macro betas "
+             "at the last rebalance.", long_enough(_macro_betas),
+             settings=(*GROUPING, "window.tracked", *macro.NAME_SETTINGS), unit="ratio"),
         stat("currency_attribution", "Currency attribution", "Local return, currency effect "
              "and cross term, by currency.", _currency, settings=("window.tracked",)),
         stat("factor_attribution", "Factor attribution", "The return explained by factor "
