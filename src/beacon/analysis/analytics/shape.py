@@ -21,6 +21,10 @@ from ..reports.statistics import Summarised
 
 ALL = "all"
 
+# The columns of a table with a column each portfolio that are no
+# portfolio's, which every choice keeps: the beta attribution's rows' level.
+KEPT = ("level",)
+
 
 def chosen(names: Sequence[str],
            choice: str,
@@ -127,18 +131,20 @@ def of_table(table: pd.DataFrame,
              choice: str | None) -> Any:
     """A table with a column each portfolio, or each portfolio's fields
     (``fund/MARKET_CAP``): *choice*'s columns, a Series when that leaves
-    one."""
+    one. A column that is no portfolio's, a table's ``level``, stays."""
     if choice is None or choice == ALL:
         return table
 
-    columns = chosen([str(column) for column in table.columns], choice, "portfolio")
-    found = table[columns]
+    kept = [column for column in table.columns if column in KEPT]
+    columns = chosen([str(column) for column in table.columns if column not in KEPT],
+                     choice, "portfolio")
+    found = table[[*kept, *columns]]
 
-    if columns == [choice]:
+    if columns == [choice] and not kept:
         return found[choice]
 
     found = found.copy()
-    found.columns = [column.split("/", 1)[1] for column in columns]
+    found.columns = [*kept, *(column.split("/", 1)[-1] for column in columns)]
 
     return found
 

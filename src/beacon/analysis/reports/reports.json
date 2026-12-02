@@ -612,6 +612,9 @@
     "costs",
     "factor_exposures",
     "theme_exposures",
+    "beta_attribution",
+    "factor_beta_attribution",
+    "theme_beta_attribution",
     "currency_attribution",
     "factor_attribution"
    ],
@@ -625,6 +628,9 @@
     "contribution",
     "active_attribution",
     "brinson",
+    "beta_attribution",
+    "factor_beta_attribution",
+    "theme_beta_attribution",
     "currency_attribution",
     "factor_attribution",
     "implementation_breakdown"

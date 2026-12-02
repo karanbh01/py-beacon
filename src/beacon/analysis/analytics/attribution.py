@@ -6,11 +6,13 @@ from: names, groups, currencies, factors and the implementation.
     attribution = result.analytics.portfolio.attribution
     attribution.contribution()
     attribution.active_attribution()
+    attribution.beta_attribution(of="active")
 """
 # BN-443 (Karan, 2026-11-24): each method is its catalogue statistic, worked
 # out as the run's analysis works it out.
 from typing import Any
 
+from ..reports.context import FUND
 from .category import Category, Day
 
 
@@ -21,7 +23,8 @@ class AttributionCategory(Category):
     it is given in (`beacon.analysis.analytics.forms`)."""
 
     name = "attribution"
-    statistics = ("contribution", "active_attribution", "brinson", "currency_attribution",
+    statistics = ("contribution", "active_attribution", "brinson", "beta_attribution",
+                  "factor_beta_attribution", "theme_beta_attribution", "currency_attribution",
                   "factor_attribution", "implementation_breakdown")
 
     # -- attribution ----------------------------------------------------------
@@ -54,6 +57,41 @@ class AttributionCategory(Category):
         ``by="month"``, ``"quarter"`` or ``"year"`` gives the effects over
         each period, linked within it, a row a period."""
         return self._get("brinson", start=start, end=end, by=by)
+
+    def beta_attribution(self,
+                         *,
+                         of: str = FUND,
+                         start: Day = None,
+                         end: Day = None) -> Any:
+        """The fund's beta to the tracked comparator by name and group:
+        measured over the window, adding up to the fund's beta, and forecast
+        from the risk model at the window's last rebalance.
+
+        ``of="active"`` gives the active columns, which add up to the
+        fund's beta less 1, and ``of="all"`` both."""
+        return self._get("beta_attribution", of=of, start=start, end=end)
+
+    def factor_beta_attribution(self,
+                                *,
+                                of: str = FUND,
+                                start: Day = None,
+                                end: Day = None) -> Any:
+        """The fund's betas to the market and the style factors by name and
+        group: measured over the window, adding up to its factor betas, and
+        forecast from the names' exposures at the window's last rebalance.
+        ``of="active"`` gives the active columns."""
+        return self._get("factor_beta_attribution", of=of, start=start, end=end)
+
+    def theme_beta_attribution(self,
+                               *,
+                               of: str = FUND,
+                               start: Day = None,
+                               end: Day = None) -> Any:
+        """The fund's betas to the market and the themes by name and group:
+        measured over the window, adding up to its theme betas, and forecast
+        from the names' theme scores at the window's last rebalance.
+        ``of="active"`` gives the active columns."""
+        return self._get("theme_beta_attribution", of=of, start=start, end=end)
 
     def currency_attribution(self,
                              *,

@@ -56,7 +56,8 @@ PLACED = {
     INCOME: "income_yields dividend_growth",
     VEHICLE: "etf_premium futures_trading futures_basis futures_basis_risk",
     ATTRIBUTION: """
-        contribution active_attribution brinson currency_attribution factor_attribution
+        contribution active_attribution brinson beta_attribution factor_beta_attribution
+        theme_beta_attribution currency_attribution factor_attribution
         implementation_breakdown""",
     INSTRUMENT: "style_positions theme_positions style_theme_positions",
 }

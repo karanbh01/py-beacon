@@ -155,9 +155,12 @@ weights, each name's daily total return in the fund's currency, the
 reference data at each rebalance, and the run's cash and costs. The run's
 figures are also statistics on `result.analytics.portfolio.attribution`, a
 method each: `contribution()`, `active_attribution()`, `brinson()`,
+`beta_attribution()`, `factor_beta_attribution()`, `theme_beta_attribution()`,
 `currency_attribution()`, `factor_attribution()` and
 `implementation_breakdown()`, each a table as the run's analysis gives it.
-This section covers the class, which gives each result in full.
+This section covers the class, which gives each result in full; the beta
+attribution, which the class does not give, has [a section of its
+own](#beta-attribution).
 
 A portfolio is `"fund"`, `"index"` (the index the fund tracked), `"optimised"`
 (the optimised index, for a strategy that tracks one) or `"benchmark"` (the
@@ -400,6 +403,97 @@ given as levels, or if the portfolio is none of the four.
 ```python
 run_attribution.weights("benchmark").tail()
 ```
+
+## Beta attribution
+
+Where the fund's betas came from, by name and by group. Three statistics on
+`result.analytics.portfolio.attribution` split one each:
+
+| Statistic | Splits | The fund's figure it adds up to |
+| --- | --- | --- |
+| `beta_attribution()` | the beta to the tracked comparator | `relative.beta()` |
+| `factor_beta_attribution()` | the betas to the market and every style factor | `risk.factor_betas()` |
+| `theme_beta_attribution()` | the betas to the market and every theme | `risk.theme_betas()` |
+
+Each has a row a name, then a row a group by the attribution's `grouping`
+field (`SECTOR` unless set), then a row for `other`, told apart by the
+`level` column (`name`, `group` or `other`). Its columns are
+`fund/measured/<beta>` and `fund/forecast/<beta>`, and against the tracked
+comparator, when the run kept its weights, `active/measured/<beta>` and
+`active/forecast/<beta>`. `<beta>` is `beta`, or `market` and each factor by
+its name, or `market` and each theme by its code. Called bare it gives the
+fund's columns, with the `fund/` taken off; `of="active"` gives the active
+ones and `of="all"` every column. The summary (the table's
+`attrs["summary"]`) gives each column's total over the names and `other`,
+the comparator's own betas, the R-squared and the days of the fund's
+regression, the first and last of those days, and the rebalance the forecast
+is at (`date`); the theme table's gives each theme's label by its code
+(`labels`) too.
+
+```python
+attribution = result.analytics.portfolio.attribution
+
+attribution.beta_attribution()                          # the fund's columns
+attribution.factor_beta_attribution(of="active")        # the active ones
+attribution.theme_beta_attribution(start="2024-01-01")  # over a window
+```
+
+**Measured, and exact.** A regression's coefficients are linear in what it
+explains: regress `y = a + b` on the same series over the same days and the
+coefficients are `a`'s plus `b`'s. The fund's daily return is its names'
+daily contributions, each its weight at the close before times its return
+that day, plus whatever else moved it: cash, costs, fees and futures. So each
+name's contribution is regressed on exactly the series the fund's betas are,
+over the same days and with the same intercept, and `other` is the fund's
+return less its names'. **The names' betas and `other`'s add up to the
+fund's exactly**, with no residual to explain away. Where the fund's betas
+take its return over the risk-free rate, as the factor and theme betas do,
+the daily rate is in `other`; a constant shifts only the intercept, so the
+betas are as they were. A group's beta is the regression of its names' daily
+contributions, each day by the group the name was in at the close before, so
+a group's is its names' added up whenever its names stayed in it.
+
+`beta_attribution` measures as `relative.beta()` does: the fund's daily
+returns against the comparator's, over the analysis window. The factor and
+theme tables fit as `factor_betas` and `theme_betas` do, but over the window
+`start` and `end` set, both included; `factor_betas` and `theme_betas` always
+fit the whole run, so over a shorter window the totals are the window's own
+betas, which the summary gives.
+
+**Active.** Against the tracked comparator, each name's active weight (the
+fund's less the comparator's, a name only the comparator held among them)
+times its return is regressed on the same series against the fund's return
+less the comparator's. These add up to the fund's betas less the
+comparator's: the fund's beta less 1 for `beta_attribution`.
+
+**Forecast.** At the last rebalance on or before the window's end, each
+name's weight at the close times its figure:
+
+- `beta_attribution`: its beta to the comparator from the factor risk model
+  fitted that day, `(S b)_i / (b' S b)`, with `S` the model's covariance and
+  `b` the comparator's weights. They add up to the fund's forecast beta,
+  `w' S b / b' S b`.
+- `factor_beta_attribution`: its exposure to each style factor, adding up to
+  `factor_exposures`.
+- `theme_beta_attribution`: its score on each theme in force that day, as
+  `theme_exposures` reads them, adding up to the theme exposures.
+
+On the active weights they add up to the active figures. **The forecast
+`market` column is blank** in the factor and theme tables: the risk model has
+no exposure to the market for a name to have, and the forecast beta to the
+comparator is `beta_attribution`'s. `other` has no forecast, so its forecast
+is blank too, as is a name's when the model does not cover it, and a group's
+is its names' added up. A name not held at the rebalance has a forecast of 0.
+
+**When they are unavailable.** Each is unavailable on its own.
+`beta_attribution` needs a tracked comparator. `factor_beta_attribution`
+needs the data store. `theme_beta_attribution` is unavailable as
+`theme_betas` is: for a run stored before themes were kept, whose data had no
+scores for the themes, or without the data store. Both of those need 20 days
+of fund and factor or theme returns in the window. `beta_attribution`'s forecast needs the risk model: without
+the data store, or before the model has a window of returns behind it, the
+table still gives the measured columns, with the forecast blank and no
+`date` in the summary.
 
 ## Risk contribution
 

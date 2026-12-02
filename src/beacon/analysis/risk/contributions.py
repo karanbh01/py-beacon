@@ -38,6 +38,7 @@ import pandas as pd
 from ..._renamed import renamed_keyword, renamed_names
 from ...data.base import as_of_position
 from ...risk.model import FactorRiskModel
+from ..data import RunData
 from ..panels import (
     BENCHMARK_WEIGHTS,
     FUND_WEIGHTS,
@@ -99,16 +100,7 @@ class RiskOverTime:
                 date: pd.Timestamp,
                 of: str = "fund") -> pd.Series:
         """A portfolio's weights at the close of *date*, by name."""
-        table = self.run.tables.get(PORTFOLIOS[of])
-
-        if table is None or table.empty:
-            raise KeyError(f"The run kept no weights for its {of}.")
-
-        at = as_of_position(table.index, date)
-        row = table.iloc[at].fillna(0.0) if at is not None else pd.Series(dtype=float)
-        row.index = row.index.astype(str)
-
-        return row[row != 0.0]
+        return weights_on(self.run, date, of)
 
     @renamed_keyword("book", "of")
     def contributions(self,
@@ -150,6 +142,22 @@ class RiskOverTime:
 
         return (table[["weight", "contribution", "share"]].groupby(groups).sum()
                 .sort_values("contribution", ascending=False))
+
+    def betas_to(self,
+                 date: str | pd.Timestamp,
+                 against: str) -> pd.Series:
+        """Each of the model's names' beta to *against* at the rebalance on
+        *date*: its covariance with the comparator over the comparator's
+        variance, ``(S b)_i / (b' S b)``, so its weights times them add up
+        to 1; blank when the comparator has no variance in the model."""
+        # BN-495: a portfolio's forecast beta is its weights times these.
+        day = pd.Timestamp(date)
+        model = self._model(day)
+        theirs = self._vector(model, day, against, None)
+        moved = _covariance_times(model, theirs)
+        variance = float(theirs @ moved)
+
+        return moved / variance if variance > 0.0 else moved * np.nan
 
     @renamed_keyword("book", "of")
     def expected(self,
@@ -250,11 +258,11 @@ class RiskOverTime:
         below a millionth of the fund's volatility is rounding, and its
         shares are given as 0."""
         year = self.run.periods_per_year
-        fund = self._split_by(self._daily_contributions(), group)
+        fund = self._split_by(daily_contributions(self.run), group)
         table, volatility = _measured_shares(fund, year, ("share", "volatility"))
 
         if against is not None:
-            active = self._split_by(self._daily_contributions(against), group)
+            active = self._split_by(daily_contributions(self.run, against), group)
             tracking, _ = _measured_shares(active, year, ("tracking_share", "tracking_error"),
                                            floor=NEGLIGIBLE_ACTIVE * volatility)
             table = table.join(tracking, how="outer").fillna(0.0)
@@ -311,46 +319,6 @@ class RiskOverTime:
         """*contributions*, added up by *group* when one is given."""
         return contributions if group is None else self._grouped(contributions, group)
 
-    def _weight_table(self,
-                      of: str) -> pd.DataFrame:
-        """A portfolio's weights each day the run kept them, by name."""
-        table = self.run.tables.get(PORTFOLIOS[of])
-
-        if table is None or table.empty:
-            raise KeyError(f"The run kept no weights for its {of}.")
-
-        table = table.sort_index().fillna(0.0)
-        table.columns = table.columns.astype(str)
-
-        return table
-
-    def _daily_contributions(self,
-                             against: str | None = None) -> pd.DataFrame:
-        """Each name's daily contribution to the fund's return, and the rest;
-        *against* a comparator, its active weight's to the fund's return less
-        the comparator's."""
-        weights = self._weight_table("fund")
-        returns = self.run.tables[NAME_RETURNS].sort_index()
-        returns.columns = returns.columns.astype(str)
-        # Only the days the fund has a return after its first, each with the
-        # weights at the close before; every column then covers the same days,
-        # which is what makes the shares add up.
-        total = self.run.returns.iloc[1:].astype(float).dropna()
-
-        # BN-494: the active weights and the active return.
-        if against is not None:
-            total = (total - forecast.portfolio_returns(self.run, against)).dropna()
-            weights = _less(weights, self._weight_table(against))
-
-        days = total.index.intersection(returns.index)
-        before = weights.shift(1).reindex(days, method="ffill").fillna(0.0)
-        names = [name for name in before.columns if name in returns.columns]
-        found = (before[names] * returns.loc[days, names]).fillna(0.0)
-        found = found.loc[:, (found != 0.0).any()]
-        found[OTHER] = total.loc[days] - found.sum(axis=1)
-
-        return found
-
     def _grouped(self,
                  contributions: pd.DataFrame,
                  field: str) -> pd.DataFrame:
@@ -371,6 +339,73 @@ class RiskOverTime:
         grouped[OTHER] = contributions[OTHER].reindex(grouped.index)
 
         return grouped
+
+
+def weights_on(run: RunData,
+               date: str | pd.Timestamp,
+               of: str = "fund") -> pd.Series:
+    """A portfolio's weights at the close of *date*, by name: those not 0.
+
+    Raises:
+        KeyError: If the run kept no weights for the portfolio.
+    """
+    table = run.tables.get(PORTFOLIOS[of])
+
+    if table is None or table.empty:
+        raise KeyError(f"The run kept no weights for its {of}.")
+
+    at = as_of_position(table.index, pd.Timestamp(date))
+    row = table.iloc[at].fillna(0.0) if at is not None else pd.Series(dtype=float)
+    row.index = row.index.astype(str)
+
+    return row[row != 0.0]
+
+
+def daily_contributions(run: RunData,
+                        against: str | None = None) -> pd.DataFrame:
+    """Each name's daily contribution to the fund's return, its weight at
+    the close before times its return that day, and the rest (``other``);
+    *against* a comparator, its active weight's to the fund's return less
+    the comparator's.
+
+    Raises:
+        KeyError: If the run kept no weights for the fund or the comparator.
+    """
+    weights = _weight_table(run, "fund")
+    returns = run.tables[NAME_RETURNS].sort_index()
+    returns.columns = returns.columns.astype(str)
+    # Only the days the fund has a return after its first, each with the
+    # weights at the close before; every column then covers the same days,
+    # which is what makes the shares add up.
+    total = run.returns.iloc[1:].astype(float).dropna()
+
+    # BN-494: the active weights and the active return.
+    if against is not None:
+        total = (total - forecast.portfolio_returns(run, against)).dropna()
+        weights = _less(weights, _weight_table(run, against))
+
+    days = total.index.intersection(returns.index)
+    before = weights.shift(1).reindex(days, method="ffill").fillna(0.0)
+    names = [name for name in before.columns if name in returns.columns]
+    found = (before[names] * returns.loc[days, names]).fillna(0.0)
+    found = found.loc[:, (found != 0.0).any()]
+    found[OTHER] = total.loc[days] - found.sum(axis=1)
+
+    return found
+
+
+def _weight_table(run: RunData,
+                  of: str) -> pd.DataFrame:
+    """A portfolio's weights each day the run kept them, by name."""
+    table = run.tables.get(PORTFOLIOS[of])
+
+    if table is None or table.empty:
+        raise KeyError(f"The run kept no weights for its {of}.")
+
+    table = table.sort_index().fillna(0.0)
+    table.columns = table.columns.astype(str)
+
+    return table
 
 
 def _measured_shares(contributions: pd.DataFrame,

@@ -2,19 +2,38 @@
 """
 The statistics of where the fund's return came from: by name and group,
 against the tracked comparator, by Brinson-Fachler effect, by currency, by
-factor, and the implementation breakdown of the tracking difference.
+factor, and the implementation breakdown of the tracking difference; and
+where its betas came from, by name and group.
 """
-# BN-398/BN-400.
+# BN-398/BN-400; BN-495 the beta attribution.
 from collections.abc import Callable
 from contextlib import suppress
 from typing import Any
 
 import pandas as pd
 
+from ...attribution import betas
+from ...attribution.betas import BETA, Regression
 from ...attribution.contribution import AttributionResult
 from ...attribution.effects import EffectsResult
+from ...panels import REFERENCE
+from ...performance import formulas
+from ...performance.comparisons import aligned
+from ...performance.themes import scores_on, theme_scores
+from ...risk.contributions import PORTFOLIOS, RiskOverTime
+from ...risk.factors import MINIMUM_DAYS
 from ..context import Context
-from ..statistics import ATTRIBUTION, NO_GROUPING, TABLE, StatisticSpec, Summarised, Unavailable
+from ..statistics import (
+    ATTRIBUTION,
+    NO_GROUPING,
+    TABLE,
+    TOO_SHORT,
+    StatisticSpec,
+    Summarised,
+    Unavailable,
+)
+from .risk import MODEL, long_enough
+from .themes import kept_themes, rebalances
 
 CATEGORY = "attribution"
 
@@ -102,15 +121,126 @@ def _implementation(context: Context) -> Summarised:
     return Summarised(found.effects.rename("effect").to_frame(), _effects(found))
 
 
+def _beta(context: Context) -> Summarised:
+    """The fund's beta to the tracked comparator, as the relative ``beta``
+    measures it over the window, split by name and group; the forecast from
+    the risk model at the window's last rebalance, blank without one."""
+    tracked = context.require_tracked()
+    relative = context.relative()
+    ours, theirs = relative.ours, relative.theirs
+
+    if len(ours) < 3:
+        raise Unavailable(TOO_SHORT, "The fund and the comparator share fewer than 3 days.")
+
+    # A comparator that does not vary gives a beta of 0, as the relative
+    # beta does, and so does each name's.
+    varies = float(theirs.std()) > formulas.NEGLIGIBLE_SPREAD
+    regressors = (theirs if varies else theirs * 0.0).rename(BETA).to_frame()
+    active = (Regression(ours - theirs, regressors, tracked, theirs)
+              if _kept(context, tracked) else None)
+    over = _risk_model(context)
+    figures = None if over is None else (
+        lambda day: over.betas_to(day, tracked).rename(BETA).to_frame())
+    day = betas.rebalance_in(_rebalances(context), context.window()[1])
+    table, summary = betas.attribution(context.run, Regression(ours, regressors), active,
+                                       figures, day, context.options.attribution.grouping)
+
+    return Summarised(table, summary)
+
+
+def _factor_betas(context: Context) -> Summarised:
+    """The fund's betas to the market and every style factor, as
+    ``factor_betas`` fits them, over the window, split by name and group; the
+    forecast from the names' exposures at the window's last rebalance."""
+    analytics = context.factor_analytics
+    day = betas.rebalance_in(analytics.dates, context.window()[1])
+
+    return _regressed(context, analytics.factor_returns(), analytics.exposures, day)
+
+
+def _theme_betas(context: Context) -> Summarised:
+    """The fund's betas to the market and every theme, as ``theme_betas``
+    fits them, over the window, split by name and group; the forecast from
+    the names' theme scores in force at the window's last rebalance."""
+    settings = context.options.theme
+    kept = kept_themes(context.run.tables, settings)
+    returns = context.theme_returns.theme_returns()
+    names = sorted({str(name) for table in PORTFOLIOS.values()
+                    if (weights := context.run.tables.get(table)) is not None
+                    for name in weights.columns})
+    day = betas.rebalance_in(rebalances(context.run.tables, kept), context.window()[1])
+    found = _regressed(context, returns,
+                       lambda on: theme_scores(scores_on(kept, on), names, settings.codes), day)
+
+    return Summarised(found.table, {**found.summary, "labels": settings.labels})
+
+
+def _regressed(context: Context,
+               regressors: pd.DataFrame,
+               figures: betas.Figures,
+               day: pd.Timestamp | None) -> Summarised:
+    """The fund's daily returns over the risk-free rate regressed on
+    *regressors* over the window, split by name and group, and against the
+    tracked comparator when the run kept its weights."""
+    run = context.run
+    start, end = context.window()
+    rate = formulas.daily_rate(run.risk_free_rate, run.periods_per_year)
+    target, found = betas.window(run.returns - rate, regressors, start, end)
+
+    if len(target) < MINIMUM_DAYS:
+        raise Unavailable(TOO_SHORT, f"{len(target)} days of fund and factor returns in "
+                                     f"the window, fewer than {MINIMUM_DAYS}.")
+
+    tracked = context.tracked
+    active = None
+
+    if tracked is not None and _kept(context, tracked):
+        ours, theirs = aligned(run.returns, run.comparators[tracked])
+        less, on = betas.window(ours - theirs, regressors, start, end)
+        active = Regression(less, on, tracked, (theirs - rate).loc[less.index])
+
+    table, summary = betas.attribution(run, Regression(target, found), active, figures, day,
+                                       context.options.attribution.grouping)
+
+    return Summarised(table, summary)
+
+
+def _kept(context: Context,
+          comparator: str) -> bool:
+    """Whether the run kept *comparator*'s weights."""
+    table = context.run.tables.get(PORTFOLIOS.get(comparator, ""))
+
+    return table is not None and not table.empty
+
+
+def _risk_model(context: Context) -> RiskOverTime | None:
+    """The run's risk model; None without the data store."""
+    try:
+        return context.risk_over_time
+    except Unavailable:
+        return None
+
+
+def _rebalances(context: Context) -> list[pd.Timestamp]:
+    """The run's rebalances: the days it kept its names' reference on."""
+    reference = context.run.tables.get(REFERENCE)
+
+    if reference is None or reference.empty:
+        return []
+
+    return sorted(pd.Timestamp(day) for day in reference.index.get_level_values(0).unique())
+
+
 def statistics() -> list[StatisticSpec]:
     """The attribution statistics, in order."""
     def stat(id_: str,
              label: str,
              description: str,
              read: Callable[[Context], Any],
-             settings: tuple[str, ...] = ()) -> StatisticSpec:
+             settings: tuple[str, ...] = (),
+             unit: str = "fraction") -> StatisticSpec:
         return StatisticSpec(id_, label, CATEGORY, TABLE, ATTRIBUTION, description, read,
-                             unit="fraction", settings=settings)
+                             unit=unit, settings=settings)
 
     return [
         stat("contribution", "Contribution by name and group", "Each name's and group's "
@@ -127,6 +257,21 @@ def statistics() -> list[StatisticSpec]:
              "by group, cash its own group, and each group's selection and interaction by "
              "name, linked over the run.", _brinson,
              settings=(*GROUPING, "window.tracked")),
+        stat("beta_attribution", "Beta attribution", "The fund's beta to the tracked "
+             "comparator by name and group: measured, adding up to the fund's beta, and "
+             "forecast from the risk model at the last rebalance.", long_enough(_beta),
+             settings=(*GROUPING, "window.tracked", *MODEL), unit="ratio"),
+        stat("factor_beta_attribution", "Factor beta attribution", "The fund's betas to "
+             "the market and the style factors by name and group: measured, adding up to "
+             "its factor betas, and forecast from the names' exposures at the last "
+             "rebalance.", long_enough(_factor_betas),
+             settings=(*GROUPING, "window.tracked"), unit="ratio"),
+        stat("theme_beta_attribution", "Theme beta attribution", "The fund's betas to the "
+             "market and the themes by name and group: measured, adding up to its theme "
+             "betas, and forecast from the names' theme scores at the last rebalance.",
+             long_enough(_theme_betas),
+             settings=(*GROUPING, "window.tracked", "theme.themes", "theme.basket"),
+             unit="ratio"),
         stat("currency_attribution", "Currency attribution", "Local return, currency effect "
              "and cross term, by currency.", _currency, settings=("window.tracked",)),
         stat("factor_attribution", "Factor attribution", "The return explained by factor "
