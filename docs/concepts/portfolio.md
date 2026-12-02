@@ -264,7 +264,8 @@ mid, small) and theme (core, mixed, thematic), and `style_theme_positions`,
 `style_theme_box` and `style_theme_classification` in a style and theme box,
 by style (value, blend, growth) and theme, from its theme scores at the
 latest rebalance (`beacon.analysis.performance.themes`). Themes sit beside
-the risk model, never inside it.
+the risk model, never inside it, in the
+[thematic model](risk-analysis.md#the-thematic-model).
 
 **Theme scores are a features dataset of type `themes`**: a field a theme,
 the value the share of the business in it, from 0 to 1, in force from its

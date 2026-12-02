@@ -148,11 +148,15 @@ t-statistic; `alpha_a_year` is the daily intercept times the days in a year.
 `rolling_betas` defaults to a 252-day window, a row for each window's last
 day.
 
-## Themes beside the model
+## The thematic model
 
-Themes such as AI or clean energy sit beside the risk model, never inside
-it: they are not in the factor returns' cross-section, the covariance, the
-factor list or what the factor work is kept under. Each name's score on a
+The thematic model describes a portfolio by its themes, such as AI or clean
+energy. Its factors are the market and each theme; a name's exposure to a
+theme is its score on it, from its holdings, and its betas come from
+regressing its returns on the market's and the themes'. It sits beside the
+factor risk model, never inside it: themes are not in the factor returns'
+cross-section, the covariance, the factor list or what the factor work is
+kept under. Its settings are the `theme` options section. Each name's score on a
 theme, the share of its business in it from 0 to 1, comes from the `themes`
 features dataset (see the theme box in [portfolio](portfolio.md)).
 

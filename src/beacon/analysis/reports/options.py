@@ -426,7 +426,8 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
                             "measured on.", choices=(YEAR, THREE_YEARS),
                             choice_labels={YEAR: "A year", THREE_YEARS: "Three years, a year"}),
     }),
-    "theme": ("Themes", {
+    # BN-496: market plus themes is the thematic model.
+    "theme": ("Thematic model", {
         "themes": Described("Themes", "The themes names are placed by, each a code, its field "
                             "in the themes features dataset, and a label.", items="theme"),
         "mixed_from": Described("Mixed from", "The length of a name's theme scores mixed "
