@@ -84,9 +84,12 @@ COLUMNS: dict[str, tuple[Column, ...]] = {
                            Column("days", "Days", DAYS)),
     "forecast_check": FORECAST_CHECK,
     "thematic_forecast_check": FORECAST_CHECK,
+    "macro_forecast_check": FORECAST_CHECK,
     "risk_contributions": CONTRIBUTIONS,
     # BN-500: the thematic model's, as the factor model's.
     "thematic_risk_contributions": CONTRIBUTIONS,
+    # BN-501: the macro model's too.
+    "macro_risk_contributions": CONTRIBUTIONS,
     "measured_contributions": (Column("share", "Share of risk", FRACTION),
                                Column("volatility", "Volatility", FRACTION),
                                Column("tracking_share", "Share of tracking risk", FRACTION),

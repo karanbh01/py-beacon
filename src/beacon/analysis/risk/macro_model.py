@@ -8,9 +8,11 @@ and every macro factor's together (`beacon.analysis.risk.macro_returns`).
     name_betas(macro, day, weeks=104)        # every name's, to a rebalance
 
 The fund's betas are its own, never shrunk. A name's are fitted over the
-*weeks* before a rebalance, the last week ending on or before it, and shrunk
-toward its sector's (`beacon.analysis.risk.shrinkage`) when its sectors are
-given, as a name's profile shrinks its ``macro_betas``.
+*weeks* before a rebalance, the last week ending on or before it
+(`weeks_to`), and shrunk toward its sector's
+(`beacon.analysis.risk.shrinkage`) when its sectors are given, as a name's
+profile shrinks its ``macro_betas``. The macro model's risk forecast
+(`beacon.analysis.risk.macro_risk`) reads the same weeks.
 """
 # BN-499, agreed with Karan on 2026-12-01.
 from collections.abc import Sequence
@@ -74,8 +76,7 @@ def name_betas(macro: MacroReturns,
         CalculationError: If fewer than *weeks* weeks of macro returns end
             on or before *day*.
     """
-    regressors = macro.macro_returns().dropna()
-    before = regressors.loc[regressors.index <= day]
+    before = weeks_to(macro.macro_returns().dropna(), day)
 
     if len(before) < weeks:
         raise CalculationError("Macro betas", f"{len(before)} weeks of macro returns to "
@@ -86,4 +87,16 @@ def name_betas(macro: MacroReturns,
     return fitted_betas(before, returns, list(returns.columns), weeks, sectors, peers)
 
 
-__all__ = ["MINIMUM_WEEKS", "WEEKS_A_YEAR", "name_betas", "paired", "regression"]
+def weeks_to(regressors: pd.DataFrame,
+             day: pd.Timestamp) -> pd.DataFrame:
+    """The weeks of *regressors* a rebalance on *day* reads: those ending on
+    or before it. The rebalance's own week is in when it ends on the
+    rebalance, a Friday or the week's last session, since the portfolio is
+    held at that day's close; otherwise its week ends after it and is
+    out."""
+    # BN-501: one rule for a name's macro betas and the risk forecast, so
+    # the forecast's B is the profile's betas.
+    return regressors.loc[regressors.index <= day]
+
+
+__all__ = ["MINIMUM_WEEKS", "WEEKS_A_YEAR", "name_betas", "paired", "regression", "weeks_to"]

@@ -32,7 +32,7 @@ from ..statistics import (
     Summarised,
     Unavailable,
 )
-from . import macro, thematic, themes
+from . import macro, macro_risk, thematic, themes
 from .build import frame
 
 FACTORS, LOSS, CONTRIBUTIONS = "factors", "value_at_risk", "risk_contributions"
@@ -286,6 +286,8 @@ def statistics() -> list[StatisticSpec]:
              "rebalance.", _expected(["average_correlation"]), unit="ratio", settings=MODEL),
         # BN-500: the thematic model's own forecast, after the factor model's.
         *thematic.statistics(stat),
+        # BN-501: the macro model's, after the thematic model's.
+        *macro_risk.statistics(stat),
         stat("herfindahl", "Herfindahl and effective number", CONCENTRATION, TABLE,
              "Herfindahl of weights, its normalised form, and the effective number of "
              "holdings, at each rebalance.",

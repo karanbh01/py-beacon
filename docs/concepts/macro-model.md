@@ -157,10 +157,97 @@ comparator, `active/measured/<x>` and `active/forecast/<x>`.
 Its summary gives the weeks (`weeks`) in place of the days, and each
 factor's label.
 
+## Risk forecast
+
+The macro model forecasts risk on its own, as the
+[thematic model](risk-analysis.md#the-thematic-models-risk-forecast) does,
+beside the factor risk model's expected risk. The three are views of the
+same portfolio from different factors: their figures do not add up, and
+none is a part of another.
+
+**Estimation.** At each rebalance, over the `weeks` weeks to it (104 unless
+set), the same weeks a name's macro betas are fitted over:
+
+- `F` is the covariance of the weekly market and macro factor returns,
+  annualised by 52 weeks.
+- `B` holds each name's macro betas, exactly its profile's `beta/<x>`
+  columns: shrunk toward its sector's, or its own when the `betas` options
+  turn shrinkage off.
+- `D` is each name's specific variance: the variance of its weekly return
+  less its betas times the market's and the factors' weekly returns,
+  annualised by 52.
+
+**Which weeks.** The weeks are those ending on or before the rebalance, as
+for a name's betas. A rebalance's own week is in when it ends on the
+rebalance, a Friday or the week's last session, since the portfolio is held
+at that day's close and the week's returns are known by then; on any other
+day its week ends after it and is left out. Nothing after the rebalance's
+close is read. A rebalance with fewer weeks of returns to it has no
+forecast. The names are every name a portfolio held at the rebalance's
+close whose weekly returns cover every week of the window.
+
+**Half-life.** `F` and `D` come from the estimator the risk models share.
+The `macro` options' `half_life` weights recent weeks more: a week's weight
+halves every `half_life` weeks back. It is unset by default, so every week
+in the window counts the same.
+
+**The split.** A portfolio's macro exposures are `x = Bᵀ w`, and its
+variance is `xᵀ F x + wᵀ D w`. The factor part splits exactly: the market's
+part is `x_m (F x)_m` and each factor's `x_k (F x)_k`, and they add up to
+`xᵀ F x`. Each part divided by the volatility is its contribution to it, so
+the market's, the macro factors' and the specific contributions add up to
+the volatility. A part can be negative, when a factor hedges the others.
+
+Five statistics in a Macro risk section of the risk category, after the
+thematic model's:
+
+- `macro_risk` has a row a rebalance:
+
+  | Column | Meaning |
+  | --- | --- |
+  | `volatility` | Expected annualised volatility from the macro model |
+  | `market`, `macro`, `specific` | Their contributions, adding up to `volatility` |
+  | `macro_share` | The macro factors' part's share of the variance |
+  | `factor/<x>` | Each factor's contribution, adding up to `macro` |
+  | `tracking_error`, `tracking_market`, `tracking_macro`, `tracking_specific`, `tracking_factor/<x>` | The same on the active weights against the tracked comparator, when the run kept its weights |
+  | `covered_weight` | The share of the fund's weight in names the model covers |
+
+- `macro_risk_contributions` splits the volatility by name at the last
+  rebalance: each name's `weight`, `marginal`, `contribution` (adding up to
+  the volatility) and `share`, on the active weights against the tracked
+  comparator when there is one. `by="sector"`, or any grouping field the
+  run kept, adds them up by group. Its summary gives the rebalance, the
+  comparator, the volatility or tracking error, and for the market and each
+  factor its exposure, contribution and share (`factors/<x>/contribution`
+  and so on), with the specific part's.
+- `macro_correlation` has a row a rebalance: each pair of factors'
+  correlation from `F` (`<a>/<b>`), and the effective number of
+  independent macro bets of the fund's factor exposures (`effective_bets`)
+  and, with a tracked comparator, of its active ones
+  (`active_effective_bets`), Meucci's, as the thematic model gives it.
+- `macro_forecast_check` and `macro_bias_test` check the forecasts against
+  what followed, laid out as `forecast_check` and `bias_test` are: the
+  realised volatility and tracking error are measured on the fund's daily
+  returns until the next rebalance, as the thematic model's are.
+
+<!-- not run: the sample dataset has no macro series -->
+```python
+risk = result.analytics.portfolio.risk
+risk.macro_risk()                          # a row a rebalance
+risk.macro_risk_contributions(by="sector")
+risk.macro_correlation(as_of="2024-06-28")
+risk.macro_forecast_check()
+risk.macro_bias_test()
+```
+
+`beacon.analysis.risk.macro_risk.MacroRisk` has the calculation. Each
+rebalance's model is estimated once, the first time it is asked for; it is
+not kept with a stored run.
+
 ## Settings
 
-The `macro` options section (labelled Macro model) holds the factors and
-the window:
+The `macro` options section (labelled Macro model) holds the factors, the
+window and the risk forecast's half-life:
 
 - `factors`: each factor's name, the identifiers of its series and its
   measure. Give them as a mapping of name to `(identifiers, measure)`, or as
@@ -168,7 +255,10 @@ the window:
   on its own. A name cannot be `market` or `alpha`, and a `spread_change`
   needs two identifiers.
 - `weeks`: the weeks before each rebalance a name's betas are fitted over,
-  at least 20; 104 by default.
+  and the risk forecast estimated on, at least 20; 104 by default.
+- `half_life`: the weeks over which a week's weight in the risk forecast
+  halves, a whole number of at least 1; empty (`None`) by default, which
+  weights every week the same.
 
 <!-- not run: the sample dataset has no macro series -->
 ```python
@@ -178,7 +268,7 @@ from beacon.analysis.risk.macro_settings import MacroSettings
 
 options = AnalysisOptions(macro=MacroSettings(
     factors={"rates": ("US10Y", "change"), "oil": ("BRENT", "return")},
-    weeks=52))
+    weeks=52, half_life=26))
 result = backtest.run(definition, analysis=AnalysisRequest(options=options))
 
 result.analytics.portfolio.risk.macro_betas()
@@ -191,7 +281,7 @@ In the API's analysis options:
 ```json
 {"macro": {"factors": {"rates": [["US10Y"], "change"],
                        "oil": [["BRENT"], "return"]},
-           "weeks": 52}}
+           "weeks": 52, "half_life": 26}}
 ```
 
 `beacon.analysis.risk.macro_returns.MacroReturns` gives the weekly series
@@ -206,4 +296,7 @@ Each macro statistic and the profile part need the data store the run was
 made from, which the series are read from (`no_data_store`), and the data
 to have at least one factor's series (`no_macro`). The fund's betas and the
 attribution need 20 weeks of returns, and a name's betas a rebalance with
-the window's weeks before it (`too_short`).
+the window's weeks before it (`too_short`). The five risk forecast
+statistics are unavailable for the same reasons: without the data store,
+without any factor's series, or when no rebalance has the window's weeks to
+it.

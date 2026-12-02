@@ -1,8 +1,8 @@
 # src/beacon/analysis/risk/macro_settings.py
 """
 The macro model's settings: each macro factor, the market-data series it is
-read from and how it is measured, and the weeks a name's betas are fitted
-over.
+read from and how it is measured, the weeks a name's betas are fitted over,
+and the half-life of the risk forecast's weights.
 
     settings = MacroSettings()                        # the seven factors
     settings = MacroSettings(factors={"oil": ("BRENT", "return")}, weeks=52)
@@ -57,16 +57,23 @@ class MacroSettings:
             and ``measure``, or as ``(name, identifiers, measure)``
             triples; an identifier alone stands for one.
         weeks: The weeks of returns before each rebalance a name's betas
-            are fitted over.
+            are fitted over, and the risk forecast estimated on.
+        half_life: The weeks over which a week's weight in the risk
+            forecast halves, so recent returns count more
+            (`beacon.analysis.risk.macro_risk`); every week in its window
+            the same when None.
 
     Raises:
         ValueError: If there are no factors, a name is empty, repeated, or
             ``market`` or ``alpha``, a measure is unknown, a factor has the
-            wrong number of identifiers for its measure, or *weeks* is not
-            a whole number of at least 20.
+            wrong number of identifiers for its measure, *weeks* is not a
+            whole number of at least 20, or the half-life is not a whole
+            number of at least 1.
     """
     factors: tuple[MacroFactor, ...] = DEFAULT_FACTORS
     weeks: int = WEEKS
+    # BN-501: equal weights unless set, as the factor risk model's.
+    half_life: int | None = None
 
     def __post_init__(self) -> None:
         factors = tuple(_factors(self.factors))
@@ -81,6 +88,14 @@ class MacroSettings:
         if self.weeks != int(self.weeks) or self.weeks < FEWEST_WEEKS:
             raise ValueError(f"weeks is a whole number of weeks, at least {FEWEST_WEEKS}, "
                              f"got {self.weeks!r}.")
+
+        if self.half_life is not None and (self.half_life != int(self.half_life)
+                                           or self.half_life < 1):
+            raise ValueError(f"half_life is a whole number of weeks, at least 1, "
+                             f"got {self.half_life!r}.")
+
+        if self.half_life is not None:
+            object.__setattr__(self, "half_life", int(self.half_life))
 
         object.__setattr__(self, "factors", factors)
         object.__setattr__(self, "weeks", int(self.weeks))

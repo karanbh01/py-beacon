@@ -179,6 +179,13 @@ class Statistic(StrEnum):
     THEMATIC_FORECAST_CHECK = "thematic_forecast_check"
     THEMATIC_BIAS_TEST = "thematic_bias_test"
 
+    # Macro risk
+    MACRO_RISK = "macro_risk"
+    MACRO_RISK_CONTRIBUTIONS = "macro_risk_contributions"
+    MACRO_CORRELATION = "macro_correlation"
+    MACRO_FORECAST_CHECK = "macro_forecast_check"
+    MACRO_BIAS_TEST = "macro_bias_test"
+
     # Concentration
     HERFINDAHL = "herfindahl"
     TOP_WEIGHTS = "top_weights"

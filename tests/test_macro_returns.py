@@ -354,7 +354,8 @@ class TestTheSettings:
 
     def test_described_for_a_form(self):
         section = next(found for found in describe() if found["name"] == "macro")
-        factors, weeks = section["parameters"]
+        # The half-life after them is test_macro_risk's.
+        factors, weeks = section["parameters"][:2]
 
         assert section["label"] == "Macro model"
         assert factors["type"] == "array" and factors["items"]["type"] == "macro_factor"

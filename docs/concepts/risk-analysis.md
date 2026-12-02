@@ -352,8 +352,12 @@ regressing weekly returns on the market's and every factor's weekly figure
 together. A name's are its profile's `macro_betas` part and the instrument
 table's `macro_beta/<factor>` columns, shrunk toward its sector's; the
 fund's are the `macro_betas` statistic, never shrunk; and
-`macro_beta_attribution` splits the fund's by name and group. See
-[the macro model](macro-model.md).
+`macro_beta_attribution` splits the fund's by name and group. It forecasts
+risk too, as the thematic model does, on the same weekly series:
+`macro_risk`, `macro_risk_contributions`, `macro_correlation`,
+`macro_forecast_check` and `macro_bias_test`, in a Macro risk section after
+the thematic model's (see [its risk forecast](macro-model.md#risk-forecast)).
+See [the macro model](macro-model.md).
 
 ## A name's betas, shrunk toward its sector's
 

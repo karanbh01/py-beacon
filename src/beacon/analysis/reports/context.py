@@ -41,6 +41,7 @@ from ..risk.contributions import RiskOverTime
 from ..risk.factors import FactorAnalytics
 from ..risk.liquidity import LiquidityAnalytics
 from ..risk.macro_returns import MacroReturns
+from ..risk.macro_risk import MacroRisk
 from ..risk.thematic_risk import ThematicRisk
 from ..risk.theme_returns import ThemeReturns
 from ..risk.var import RiskOfLoss
@@ -359,6 +360,19 @@ class Context:
                             half_life=options.theme.half_life,
                             shrinkage=options.betas.shrinkage,
                             sector_field=options.exposures.sector_field)
+
+    @cached_property
+    def macro_risk(self) -> MacroRisk:
+        """The run's expected risk from the macro model, on its weekly macro
+        returns over the macro options' weeks to each rebalance, the weeks a
+        name's macro betas are fitted over."""
+        # BN-501: as the thematic model's, estimated when first asked for
+        # and not kept with a stored run.
+        options = self.options
+
+        return MacroRisk(self.macro_returns, self.factor_analytics, weeks=options.macro.weeks,
+                         half_life=options.macro.half_life, shrinkage=options.betas.shrinkage,
+                         sector_field=options.exposures.sector_field)
 
     @cached_property
     def loss(self) -> RiskOfLoss:

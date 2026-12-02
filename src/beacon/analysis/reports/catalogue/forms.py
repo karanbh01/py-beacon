@@ -72,7 +72,7 @@ THROUGH_TIME = _ids("""
     holdings_count group_weights characteristics aum flow_costs income_yields factor_exposures
     theme_exposures drawdown forecast_check
     factor_returns expected_risk thematic_risk theme_correlation thematic_forecast_check
-    diversification_ratio
+    macro_risk macro_correlation macro_forecast_check diversification_ratio
     average_correlation herfindahl
     top_weights gini_and_entropy concentration_by_risk drift days_to_sell""")
 
@@ -81,7 +81,7 @@ THROUGH_TIME = _ids("""
 AGAINST_TRACKED = _ids("""
     risk_rating risk_distribution relative_drawdowns rolling_outcomes crisis_returns
     crisis_summary regimes forecast_check bias_test thematic_forecast_check
-    thematic_bias_test""")
+    thematic_bias_test macro_forecast_check macro_bias_test""")
 
 # Tables with a column for each portfolio, or each portfolio's fields: dated
 # ones, and the beta attribution's (BN-495), a row a name.
@@ -104,6 +104,7 @@ GROUPINGS: dict[str, tuple[str, ...]] = {
     "herfindahl": ("month", "quarter", "year"),
     "risk_contributions": (FIELD,),
     "thematic_risk_contributions": (FIELD,),
+    "macro_risk_contributions": (FIELD,),
     "cash_band": ("month", "year"),
 }
 

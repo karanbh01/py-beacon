@@ -487,8 +487,14 @@ SECTIONS: dict[str, tuple[str, dict[str, Described]]] = {
                              "series less the second, or a return. A factor the data has no "
                              "series for is left out.", items="macro_factor"),
         "weeks": Described("Weeks", "The weeks of returns before each rebalance a name's macro "
-                           "betas are fitted over.", unit="weeks", suggestions=(52, 104, 156),
+                           "betas are fitted over, and the macro model's risk forecast "
+                           "estimated on.", unit="weeks", suggestions=(52, 104, 156),
                            minimum=FEWEST_WEEKS),
+        # BN-501.
+        "half_life": Described("Half-life", "The weeks over which a week's weight in the macro "
+                               "model's risk forecast halves, so recent returns count more; "
+                               "every week in its window counts the same when empty.",
+                               unit="weeks", suggestions=(26, 52, 104), minimum=1),
     }),
     "risk_rating": ("Risk rating", {
         "volatility_bounds": Described("Volatility bounds", "The annualised volatility each "

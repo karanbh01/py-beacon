@@ -354,7 +354,12 @@
     "theme_correlation",
     "thematic_forecast_check",
     "thematic_bias_test",
-    "macro_betas"
+    "macro_betas",
+    "macro_risk",
+    "macro_risk_contributions",
+    "macro_correlation",
+    "macro_forecast_check",
+    "macro_bias_test"
    ],
    "views": {
     "volatility": "both",
@@ -389,6 +394,11 @@
     "thematic_forecast_check",
     "thematic_bias_test",
     "macro_betas",
+    "macro_risk",
+    "macro_risk_contributions",
+    "macro_correlation",
+    "macro_forecast_check",
+    "macro_bias_test",
     "value_at_risk",
     "expected_shortfall",
     "stress_windows",

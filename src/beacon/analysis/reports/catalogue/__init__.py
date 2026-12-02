@@ -117,6 +117,7 @@ CATEGORIES = {
     "cash_and_flows": "Cash and flows", "income": "Income", "etf": "ETF", "futures": "Futures",
     "factors": "Factors", "value_at_risk": "Value at risk",
     "risk_contributions": "Risk contributions", "thematic_risk": "Thematic risk",
+    "macro_risk": "Macro risk",
     "concentration": "Concentration",
     "liquidity": "Liquidity", "attribution": "Attribution",
 }
